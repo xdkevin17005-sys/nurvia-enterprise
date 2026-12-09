@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0c1110">
+  <meta name="theme-color" content="#0a1022">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="NURVIA">
@@ -20,6 +20,7 @@
   <div class="app">
     <aside class="sidebar">
       <div class="brand"><span class="brand-mark"></span>NURVIA<small style="font-weight:600;color:var(--gold);font-size:.62em;margin-left:5px;letter-spacing:.12em">ENTERPRISE</small></div>
+      <button class="side-search" data-action="palette">🔍 Buscar o comando <kbd>Ctrl K</kbd></button>
       <nav class="side-nav" id="sideNav"></nav>
       <button class="btn btn-primary side-add" data-action="quick">＋ Registrar</button>
     </aside>
@@ -28,6 +29,8 @@
       <header class="topbar">
         <div class="brand brand-mobile"><span class="brand-mark"></span>NURVIA<small style="font-weight:600;color:var(--gold);font-size:.62em;margin-left:5px;letter-spacing:.12em">ENTERPRISE</small></div>
         <div class="topbar-actions">
+          <button class="icon-btn" data-action="palette" aria-label="Buscar">🔍</button>
+          <button class="icon-btn sync-dot" data-action="sync" aria-label="Sincronización">☁</button>
           <button class="icon-btn" data-action="go" data-view="informes" aria-label="Informes">📊</button>
           <button class="icon-btn" data-action="go" data-view="movimientos" aria-label="Movimientos">☰</button>
           <button class="icon-btn" data-action="go" data-view="ajustes" aria-label="Ajustes">⚙</button>
