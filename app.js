@@ -305,6 +305,7 @@ VIEWS.inicio = () => {
         <button data-action="wizard" data-kind="transfer"><span class="qi mv">⇄</span>Mover</button>
         <button data-action="fixed"><span class="qi fx">📌</span>Fijos de hoy</button>
       </div>
+      ${sayBox()}
       ${pend > 0 ? `<div class="card" style="border-color:#2e5a48"><h3>💵 Efectivo sin distribuir <span class="num pos">${money(pend)}</span></h3><p class="muted small" style="margin:-4px 0 12px">Cuando lo deposites o quieras repartirlo, se aplica «Págate primero» a tus metas.</p><button class="btn btn-primary" data-action="dist-cash">🎯 Distribuir ahora</button></div>` : ''}
       ${fixed.length ? `<div class="card"><h3>📅 Gastos fijos de este mes <span class="faint small">${fixed.filter(x => x.paid).length}/${fixed.length} pagados</span></h3>${fixed.map(({ f, paid }) => `<div class="member"><div class="tx-ico">${cat(f.categoryId)?.icon || '📅'}</div><div class="tx-main"><div class="tx-title">${esc(f.name)}</div><div class="tx-sub">Cada día ${f.day} · ${money(f.amount)}</div></div>${paid ? '<span class="pill green">Pagado ✓</span>' : `<button class="btn btn-sm btn-primary" data-action="pay-fixed" data-id="${f.id}">Pagar</button>`}</div>`).join('')}</div>` : ''}
       ${firstRun ? `<div class="card"><h3>👋 Empecemos</h3><p class="muted" style="margin:0 0 12px">Pon cuánto tienes ahora mismo en cada cuenta para que los saldos cuadren con tu banco.</p><button class="btn btn-primary" data-action="go" data-view="cuentas">Poner mis saldos</button></div>` : ''}
@@ -739,6 +740,39 @@ function saveFixed() {
   save(); closeSheet(); render(); toast(`+${money(total)} de ${n} fijo(s)`, true);
 }
 
+/* ---------- Escríbelo (registro tipo chat) ---------- */
+let SAY = null;
+const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function parseSay(text) {
+  const t = norm(text);
+  const m = t.match(/(\d+(?:[.,]\d{1,2})?)/); if (!m) return null;
+  const amount = num(m[1]);
+  const has = name => { const n = norm(name).trim(); return n.length > 2 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t); };
+  const isIncome = /(recib|entr[oa]|me pag|me dio|me transfi|me deposit|cobr|ingres|gane)/.test(t) && !/(gaste|pague|compre)/.test(t);
+  const accWord = /efectivo|cash/.test(t) ? 'efectivo' : /mami|mama/.test(t) ? S.accounts.find(a => a.kind === 'external')?.id : null;
+  if (isIncome) {
+    const c = S.clients.find(c => has(c.name) || has(c.name.split(' ')[0]));
+    let projectId = null; if (c) projectId = (S.projects.find(p => !p.archived && p.members.some(x => x.clientId === c.id) && has(p.name)) || S.projects.find(p => !p.archived && p.members.some(x => x.clientId === c.id && x.price - memberPaid(p.id, c.id) > 0)) || S.projects.find(p => p.members.some(x => x.clientId === c.id)))?.id || null;
+    const sItem = !projectId && (S.sources.find(s => has(s.name)) || (/regal/.test(t) && S.sources.find(s => s.type === 'regalo')));
+    const to = accWord || (projectId ? project(projectId).accountId : 'principal');
+    return { kind: 'income', amount, clientId: projectId ? c.id : null, projectId, sourceId: sItem ? sItem.id : (projectId ? null : S.sources.find(s => s.type === 'variable')?.id), to, note: text.trim() };
+  }
+  const ct = S.categories.find(c => has(c.name) || norm(c.name).split(/\s+/).some(w => w.length > 3 && t.includes(w)));
+  return { kind: 'expense', amount, categoryId: ct?.id || S.categories.find(c => c.group === 'innecesario')?.id, guessed: !ct, from: accWord || 'principal', note: text.trim() };
+}
+function sayConfirm(text) {
+  const r = parseSay(text);
+  if (!r) return toast('No encontré un monto. Ej: «gasté 5 en comida»');
+  SAY = r;
+  const line = (k, v) => `<div class="flow-line"><span class="lbl">${k}</span><b>${v}</b></div>`;
+  const body = r.kind === 'income'
+    ? line('Tipo', '💸 Ingreso') + line('Monto', money(r.amount)) + line('De', esc(r.projectId ? `${client(r.clientId)?.name} · ${project(r.projectId)?.name}` : src(r.sourceId)?.name || '—')) + line('Entra a', esc(accName(r.to))) + (acc(r.to)?.kind === 'main' ? line('Págate primero', 'Sí, automático') : '')
+    : line('Tipo', '🛒 Gasto') + line('Monto', money(r.amount)) + line('En', esc((cat(r.categoryId)?.icon || '') + ' ' + (cat(r.categoryId)?.name || '—')) + (r.guessed ? ' <span class="pill gold">¿?</span>' : '')) + line('Sale de', esc(accName(r.from)));
+  openSheet(`${sheetHead('Entendí esto 🤖')}<p class="muted" style="margin-top:-6px">«${esc(text)}»</p><div class="summary-box">${body}</div>
+    <div class="sheet-foot"><button class="btn" data-action="say-fix">Corregir</button><button class="btn btn-primary" data-action="say-save">Guardar ✓</button></div>`);
+}
+const sayBox = () => `<div class="card" style="padding:12px"><form class="row" onsubmit="event.preventDefault();ACTIONS.say()"><input id="sayInput" placeholder="Escríbelo: «gasté 5 en comida», «Ana me pagó 25 en efectivo»" autocomplete="off"><button class="btn btn-primary" type="submit" aria-label="Registrar">➤</button></form></div>`;
+
 /* ---------- Registro rápido (menú) ---------- */
 function openQuick() {
   openSheet(`${sheetHead('¿Qué quieres registrar?')}
@@ -831,9 +865,8 @@ function projectDetail(id) {
     <div class="bar" style="margin-bottom:14px"><span style="width:${st.total ? st.paid / st.total * 100 : 0}%;background:${p.color}"></span></div>
     ${rows || '<p class="muted">Agrega a las personas que tomaron este curso o servicio.</p>'}
     <div class="group-label" style="margin-top:16px">Agregar cliente</div>
-    <div class="row"><input name="m-name" placeholder="Nombre (nuevo cliente)" list="clientList"><input name="m-price" type="number" inputmode="decimal" value="${p.price || ''}" style="width:96px" aria-label="Precio"><button class="btn btn-primary" data-action="add-member" data-p="${p.id}">＋</button></div>
-    <datalist id="clientList">${others.map(c => `<option value="${esc(c.name)}">`).join('')}</datalist>
-    <p class="faint small">Si escribes un nombre que ya existe, se usa ese cliente.</p>
+    <div class="row"><input name="m-name" placeholder="Nombre (cliente nuevo)"><input name="m-price" type="number" inputmode="decimal" value="${p.price || ''}" style="width:96px" aria-label="Precio"><button class="btn btn-primary" data-action="add-member" data-p="${p.id}">＋</button></div>
+    ${others.length ? `<div class="group-label" style="margin-top:12px">Tus clientes guardados · toca para agregar</div><div class="chips">${others.map(c => `<button class="chip" data-action="add-existing" data-p="${p.id}" data-c="${c.id}"><span class="avatar" style="width:22px;height:22px;font-size:10px;background:${colorFor(c.name)}">${esc(initials(c.name))}</span>${esc(c.name)}</button>`).join('')}</div>` : ''}
     <div class="sheet-foot"><button class="btn" data-action="edit-project" data-id="${p.id}">Editar</button><button class="btn btn-danger" data-action="del-project" data-id="${p.id}">Eliminar</button></div>`);
 }
 function addMember(pid) {
@@ -1001,6 +1034,10 @@ const ACTIONS = {
     save(); closeSheet(); render();
   },
   'add-member': el => addMember(el.dataset.p),
+  'add-existing': el => { const p = project(el.dataset.p); if (!p.members.some(m => m.clientId === el.dataset.c)) p.members.push({ clientId: el.dataset.c, price: num(fval('m-price')) || p.price }); save(); render(); projectDetail(p.id); },
+  'say': () => { const t = $('#sayInput')?.value || fval('say'); if (t.trim()) sayConfirm(t); },
+  'say-save': () => { const r = SAY; if (!r) return; if (r.kind === 'income') { addIncome({ amount: r.amount, sourceId: r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, date: todayISO(), note: r.note, rules: activeRules().map(x => x.id) }); } else { S.tx.push({ id: uid(), type: 'expense', amount: r.amount, categoryId: r.categoryId, from: r.from, date: todayISO(), note: r.note }); } save(); closeSheet(); render(); toast('Registrado ✓', r.kind === 'income'); },
+  'say-fix': () => { const r = SAY; closeSheet(); startWizard(r.kind, r.kind === 'income' ? { amount: String(r.amount), sourceId: r.projectId ? '__project' : r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, _toTouched: true, note: r.note } : { amount: String(r.amount), categoryId: r.categoryId, from: r.from, note: r.note }); },
   'rm-member': el => {
     const p = project(el.dataset.p); if (memberPaid(p.id, el.dataset.c) > 0 && !confirm('Este cliente ya pagó algo. ¿Quitarlo igual? (sus pagos se mantienen en movimientos)')) return;
     p.members = p.members.filter(m => m.clientId !== el.dataset.c); save(); render(); projectDetail(p.id);
@@ -1077,7 +1114,7 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && $('#sheet').classList.contains('open')) closeSheet();
-  if (e.key === 'Enter' && W && e.target.tagName === 'INPUT') { e.preventDefault(); if (W) wzNext(); }
+  if (e.key === 'Enter' && W && e.target.tagName === 'INPUT' && e.target.id !== 'sayInput') { e.preventDefault(); if (W) wzNext(); }
 });
 $('#importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
