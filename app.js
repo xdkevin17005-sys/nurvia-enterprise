@@ -99,6 +99,7 @@ try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caudal-v
 function migrate() {
   for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp']) S[k] = S[k] || [];
   if (!S.cutDay) S.cutDay = 5;
+  if (!S.carry) S.carry = {};
   if (!S.accounts.some(a => a.kind === 'external')) S.accounts.push({ id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 });
 }
 migrate();
@@ -182,9 +183,7 @@ function debtStats(d) {
 function addIncome({ amount, sourceId, projectId, clientId, to, date, note, rules }) {
   const id = uid();
   const k = acc(to)?.kind;
-  S.tx.push({ id, type: 'income', amount, sourceId: sourceId || null, projectId: projectId || null, clientId: clientId || null, to, date, note: note || '', pendingDist: k === 'cash' });
-  if (k !== 'main') return id;
-  applyRules(id, amount, to, date, rules);
+  S.tx.push({ id, type: 'income', amount, sourceId: sourceId || null, projectId: projectId || null, clientId: clientId || null, to, date, note: note || '', pendingDist: (k === 'cash' || k === 'main') && rules !== false });
   return id;
 }
 function applyRules(id, amount, from, date, rules) {
@@ -195,11 +194,54 @@ function applyRules(id, amount, from, date, rules) {
   }
 }
 const pendingCash = accId => S.tx.filter(t => t.type === 'income' && t.pendingDist && (!accId || t.to === accId));
-function distributeCash(accId) {
-  const list = pendingCash(accId); if (!list.length) return 0;
-  const rules = activeRules().map(r => r.id); let total = 0;
-  for (const t of list) { applyRules(t.id, t.amount, t.to, todayISO(), rules); t.pendingDist = false; total += t.amount; }
-  return r2(total);
+const MIN_META = 1; // tu banco: mínimo $1 para meter o sacar de una meta
+function distPlan() {
+  const pend = pendingCash().filter(t => acc(t.to));
+  const byAcc = {}; for (const t of pend) (byAcc[t.to] = byAcc[t.to] || []).push(t);
+  const ids = Object.keys(byAcc); const mainId = ids.find(id => acc(id).kind === 'main') || ids[0];
+  const rules = activeRules(); const carry = S.carry || {};
+  const groups = ids.map(accId => {
+    const base = r2(byAcc[accId].reduce((a, t) => a + t.amount, 0));
+    const rows = rules.map(r => { const c = accId === mainId ? r2(carry[r.id] || 0) : 0; const raw = r2(base * r.pct / 100 + c); return { r, raw, carryIn: c, big: raw >= MIN_META }; });
+    const sent = r2(rows.filter(x => x.big).reduce((a, x) => a + x.raw, 0));
+    return { accId, base, rows, n: byAcc[accId].length, free: r2(base - sent) };
+  });
+  return { pend, groups, mainId, total: r2(pend.reduce((a, t) => a + t.amount, 0)) };
+}
+function openDistPlan() {
+  const P = distPlan();
+  if (!P.pend.length) return toast('No tienes ingresos pendientes de distribuir');
+  const grp = g => {
+    const a = acc(g.accId);
+    return `<div class="card" style="background:var(--surface);margin-bottom:12px">
+      <h3>${a.icon} Desde ${esc(a.name)} <span class="num">${money(g.base)}</span></h3>
+      ${a.kind === 'cash' ? '<p class="muted small" style="margin:-6px 0 10px">💵 Es efectivo: deposítalo en tu banco y luego muévelo a cada meta.</p>' : ''}
+      ${g.rows.map(x => x.big ? `<label class="toggle-row" style="cursor:default"><input type="checkbox" name="dpc-${g.accId}-${x.r.id}" checked style="width:22px;height:22px;accent-color:#4d8dff"><div class="grow"><b>${esc(x.r.name)}</b> <span class="faint">${x.r.pct}%</span><div class="muted small">→ ${esc(accName(x.r.accountId))}${x.carryIn ? ` · incluye ${money(x.carryIn)} acumulado` : ''}</div></div><input name="dpa-${g.accId}-${x.r.id}" type="number" inputmode="decimal" step="0.01" min="1" value="${x.raw}" style="width:100px;text-align:right"></label>`
+        : `<div class="toggle-row" style="opacity:.7;cursor:default"><div class="grow"><b>${esc(x.r.name)}</b> <span class="faint">${x.r.pct}%</span><div class="muted small">Menos de $1: se acumula para la próxima</div></div><span class="num">${money(x.raw)}</span></div>`).join('')}
+      <div class="row between small" style="margin-top:6px"><span class="muted">Te queda libre en ${esc(a.name)}</span><b class="num pos">${money(g.free)}</b></div>
+    </div>`;
+  };
+  openSheet(`${sheetHead('🎯 Págate primero')}
+    <p class="muted" style="margin-top:-6px">Tienes <b>${money(P.total)}</b> de ${P.pend.length} ingreso(s) por distribuir.</p>
+    <ol class="muted small" style="padding-left:18px;margin:0 0 14px"><li>Entra a tu banco y mueve estos montos a cada meta (mínimo $1).</li><li>Vuelve aquí y toca <b>«Ya lo hice»</b>. Puedes ajustar un monto o desmarcar lo que no moviste.</li></ol>
+    ${P.groups.map(grp).join('')}
+    <div class="sheet-foot"><button class="btn" data-action="close-sheet">Más tarde</button><button class="btn btn-primary" data-action="dist-done">✓ Ya lo hice en el banco</button></div>`);
+}
+function confirmDist() {
+  const P = distPlan(); const carry = {}; const moves = [];
+  for (const g of P.groups) for (const x of g.rows) {
+    if (!x.big) { carry[x.r.id] = r2((carry[x.r.id] || 0) + x.raw); continue; }
+    if (!fchk(`dpc-${g.accId}-${x.r.id}`)) continue;
+    const a = num(fval(`dpa-${g.accId}-${x.r.id}`));
+    if (a > 0 && a < MIN_META) return toast(`${x.r.name}: el banco pide mínimo ${money(MIN_META)}`);
+    if (a > 0) moves.push({ from: g.accId, r: x.r, a });
+  }
+  const date = todayISO(); const batch = uid();
+  for (const m of moves) S.tx.push({ id: uid(), type: 'transfer', amount: m.a, from: m.from, to: m.r.accountId, date, ruleId: m.r.id, batch, note: m.r.name });
+  P.pend.forEach(t => t.pendingDist = false);
+  S.carry = carry;
+  save(); closeSheet(); render();
+  toast(`🎯 ${money(r2(moves.reduce((a, m) => a + m.a, 0)))} distribuidos a tus metas`, true);
 }
 function deleteTx(id) {
   const t = S.tx.find(x => x.id === id); if (!t) return;
@@ -308,7 +350,7 @@ VIEWS.inicio = () => {
         <button data-action="fixed"><span class="qi fx">📌</span>Fijos de hoy</button>
       </div>
       <button class="searchbar" data-action="palette">🔍 <span>Busca o escribe: «gasté 5 en comida»…</span><kbd>Ctrl K</kbd></button>
-      ${pend > 0 ? `<div class="card" style="border-color:#34488a"><h3>💵 Efectivo sin distribuir <span class="num pos">${money(pend)}</span></h3><p class="muted small" style="margin:-4px 0 12px">Cuando lo deposites o quieras repartirlo, se aplica «Págate primero» a tus metas.</p><button class="btn btn-primary" data-action="dist-cash">🎯 Distribuir ahora</button></div>` : ''}
+      ${pend > 0 ? `<div class="card" style="border-color:#34488a"><h3>🎯 Por distribuir <span class="num pos">${money(pend)}</span></h3><p class="muted small" style="margin:-4px 0 12px">Mira cuánto va a cada meta, hazlo en tu banco y luego confírmalo aquí.</p><button class="btn btn-primary" data-action="dist-cash">Ver cuánto va a cada meta</button></div>` : ''}
       ${fixed.length ? `<div class="card"><h3>📅 Gastos fijos de este mes <span class="faint small">${fixed.filter(x => x.paid).length}/${fixed.length} pagados</span></h3>${fixed.map(({ f, paid }) => `<div class="member"><div class="tx-ico">${cat(f.categoryId)?.icon || '📅'}</div><div class="tx-main"><div class="tx-title">${esc(f.name)}</div><div class="tx-sub">Cada día ${f.day} · ${money(f.amount)}</div></div>${paid ? '<span class="pill green">Pagado ✓</span>' : `<button class="btn btn-sm btn-primary" data-action="pay-fixed" data-id="${f.id}">Pagar</button>`}</div>`).join('')}</div>` : ''}
       ${firstRun ? `<div class="card"><h3>👋 Empecemos</h3><p class="muted" style="margin:0 0 12px">Pon cuánto tienes ahora mismo en cada cuenta para que los saldos cuadren con tu banco.</p><button class="btn btn-primary" data-action="go" data-view="cuentas">Poner mis saldos</button></div>` : ''}
       <div class="card">
@@ -607,7 +649,7 @@ const accChips = (field, sel, exclude) => {
   const order = { main: 0, cash: 1, external: 2, project: 3, meta: 4 };
   const list = S.accounts.filter(a => a.id !== exclude).sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9));
   const s = acc(sel);
-  const hint = s?.kind === 'cash' && field === 'to' ? '💵 Quedará en efectivo sin distribuir. Lo repartes cuando quieras con «Distribuir».' : s?.kind === 'external' ? '👩 Este dinero no entra a tus cuentas: cuenta como cobrado, pero no suma a tu total.' : s?.kind === 'project' && field === 'to' ? '📁 Queda separado en la cuenta del proyecto.' : '';
+  const hint = (s?.kind === 'cash' || s?.kind === 'main') && field === 'to' ? `🎯 Queda pendiente de distribuir: la app te dirá cuánto mover a cada meta y lo confirmas cuando lo hagas en tu banco.${s.kind === 'cash' ? ' (Es efectivo: primero deposítalo.)' : ''}` : s?.kind === 'external' ? '👩 Este dinero no entra a tus cuentas: cuenta como cobrado, pero no suma a tu total.' : s?.kind === 'project' && field === 'to' ? '📁 Queda separado en la cuenta del proyecto.' : '';
   return `<div class="chips">${list.map(a => `<button class="chip ${sel === a.id ? 'sel' : ''}" data-action="wz-set" data-field="${field}" data-value="${a.id}">${a.icon} ${esc(a.name)} <small>${money(b[a.id])}</small></button>`).join('')}</div>${hint ? `<p class="muted small" style="margin:10px 2px 0">${hint}</p>` : ''}`;
 };
 const detailsFields = d => `<div class="field-row mt"><label class="field"><span>Fecha</span><input type="date" data-bind="date" value="${d.date}"></label><label class="field"><span>Nota (opcional)</span><input data-bind="note" value="${esc(d.note || '')}" placeholder="Ej: semana 2"></label></div>`;
@@ -660,7 +702,7 @@ const WIZ = {
       ok: d => !!acc(d.to),
     },
     {
-      key: 'dist', q: 'Págate primero 🎯', when: d => S.rules.some(r => r.pct > 0) && acc(d.to)?.kind === 'main',
+      key: 'dist', q: 'Págate primero 🎯', when: () => false,
       body: d => {
         const a = num(d.amount);
         const rules = S.rules.filter(r => r.pct > 0 && acc(r.accountId)); // en orden de prioridad
@@ -687,7 +729,7 @@ const WIZ = {
   transfer: [
     amountStep('¿Cuánto vas a mover?'),
     { key: 'from', q: '¿Desde qué cuenta?', body: d => accChips('from', d.from), ok: d => !!acc(d.from), auto: true },
-    { key: 'to', q: '¿Hacia dónde?', body: d => accChips('to', d.to, d.from) + detailsFields(d), ok: d => !!acc(d.to) && d.to !== d.from },
+    { key: 'to', q: '¿Hacia dónde?', body: d => accChips('to', d.to, d.from) + detailsFields(d) + ((acc(d.to)?.kind === 'meta' || acc(d.from)?.kind === 'meta') && num(d.amount) < MIN_META ? `<p class="small" style="color:var(--coral);margin-top:8px">Tu banco pide mínimo ${money(MIN_META)} para mover a o desde una meta.</p>` : ''), ok: d => !!acc(d.to) && d.to !== d.from && !((acc(d.to)?.kind === 'meta' || acc(d.from)?.kind === 'meta') && num(d.amount) < MIN_META) },
   ],
 };
 
@@ -741,7 +783,7 @@ function openFixed() {
     ${fixed.length ? fixed.map(s => `<label class="toggle-row"><input type="checkbox" name="fx-${s.id}" ${done.has(s.id) ? '' : 'checked'} style="width:22px;height:22px;accent-color:#4d8dff"><div class="grow"><b>${esc(s.name)}</b>${done.has(s.id) ? '<div class="small" style="color:var(--gold)">Ya registrado hoy</div>' : ''}</div><input name="fxa-${s.id}" type="number" inputmode="decimal" value="${s.amount || ''}" style="width:96px;text-align:right"></label>`).join('') : '<p class="muted">No tienes fuentes fijas. Agrégalas en Ajustes.</p>'}
     <div class="field-row mt"><label class="field"><span>Cuenta</span><select name="fx-to">${S.accounts.map(a => `<option value="${a.id}">${esc(a.icon + ' ' + a.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Fecha</span><input type="date" name="fx-date" value="${todayISO()}"></label></div>
-    <label class="toggle-row"><input type="checkbox" name="fx-dist" checked title="Solo aplica si entra a la cuenta principal"  style="width:22px;height:22px;accent-color:#4d8dff"><div class="grow"><b>Págate primero</b><div class="muted small">${activeRules().map(r => `${r.name} ${r.pct}%`).join(' · ') || 'Sin reglas activas'}</div></div></label>
+    <label class="toggle-row" hidden><input type="checkbox" name="fx-dist" checked  style="width:22px;height:22px;accent-color:#4d8dff"><div class="grow"><b>Págate primero</b><div class="muted small">${activeRules().map(r => `${r.name} ${r.pct}%`).join(' · ') || 'Sin reglas activas'}</div></div></label>
     <div class="sheet-foot"><button class="btn btn-primary" data-action="save-fixed">Registrar ✓</button></div>`);
 }
 function saveFixed() {
@@ -797,7 +839,7 @@ const COMMANDS = () => [
   { ico: '🛒', t: 'Registrar gasto', k: 'gasto pagar compra', run: () => startWizard('expense') },
   { ico: '⇄', t: 'Mover dinero entre cuentas', k: 'transferir meta mover', run: () => startWizard('transfer') },
   { ico: '📌', t: 'Ingresos fijos de hoy', k: 'fijos tania yomaira paola', run: openFixed },
-  { ico: '🎯', t: 'Distribuir efectivo a metas', k: 'repartir efectivo pagate primero', run: () => ACTIONS['dist-cash']({ dataset: {} }) },
+  { ico: '🎯', t: 'Distribuir a mis metas (págate primero)', k: 'repartir efectivo pagate primero distribuir', run: () => ACTIONS['dist-cash']({ dataset: {} }) },
   { ico: '📁', t: 'Nuevo proyecto', k: 'curso proyecto crear', run: () => projectForm(null) },
   { ico: '👤', t: 'Nuevo cliente', k: 'cliente crear', run: () => clientForm(null) },
   { ico: '🤝', t: 'Nueva deuda o préstamo', k: 'deuda prestamo debo', run: () => debtForm() },
@@ -931,7 +973,7 @@ function accountForm(a) {
   const used = !isNew && S.tx.some(t => t.to === a.id || t.from === a.id);
   openSheet(`${sheetHead(isNew ? 'Nueva meta' : esc(a.icon + ' ' + a.name))}
     ${!isNew ? `<div class="card" style="margin-bottom:14px;background:var(--surface)"><div class="muted small">Saldo</div><div class="num" style="font-size:34px;font-weight:800">${money(b[a.id])}</div>
-      ${a.kind === 'cash' && pendingCash(a.id).length ? `<button class="btn btn-sm btn-primary mt" data-action="dist-cash" data-id="${a.id}">🎯 Distribuir ${money(r2(pendingCash(a.id).reduce((s, t) => s + t.amount, 0)))} sin repartir</button>` : ''}
+      ${(a.kind === 'cash' || a.kind === 'main') && pendingCash(a.id).length ? `<button class="btn btn-sm btn-primary mt" data-action="dist-cash" data-id="${a.id}">🎯 Distribuir ${money(r2(pendingCash(a.id).reduce((s, t) => s + t.amount, 0)))} sin repartir</button>` : ''}
       <div class="row wrap mt"><button class="btn btn-sm btn-primary" data-action="wizard" data-kind="transfer" data-to="${a.id}">⇄ Pasar dinero aquí</button><button class="btn btn-sm" data-action="wizard" data-kind="transfer" data-from="${a.id}">Sacar de aquí</button></div></div>` : ''}
     <label class="field"><span>Nombre</span><input name="a-name" value="${esc(a.name)}" placeholder="Ej: Fondo de emergencia" ${isNew ? 'autofocus' : ''}></label>
     <div class="field"><span>Ícono</span><div class="chips">${ICONS.map(i => `<button class="chip ${a.icon === i ? 'sel' : ''}" data-action="pick-icon" data-v="${i}" style="padding:8px 10px">${i}</button>`).join('')}</div><input type="hidden" name="a-icon" value="${a.icon}"></div>
@@ -1257,7 +1299,8 @@ const ACTIONS = {
   tx: el => txDetail(el.dataset.id),
   'del-tx': el => { if (!confirm('¿Eliminar este movimiento?')) return; deleteTx(el.dataset.id); save(); closeSheet(); render(); toast('Eliminado'); },
   'mv-rule': el => { const i = S.rules.findIndex(r => r.id === el.dataset.id); if (i > 0) { [S.rules[i - 1], S.rules[i]] = [S.rules[i], S.rules[i - 1]]; save(); render(); } },
-  'dist-cash': el => { const t = distributeCash(el.dataset.id); if (!t) return toast('No hay efectivo pendiente'); save(); closeSheet(); render(); toast(`${money(t)} distribuidos a tus metas 🎯`, true); },
+  'dist-cash': () => openDistPlan(),
+  'dist-done': () => confirmDist(),
   'pay-fixed': el => { const f = S.fixedExp.find(x => x.id === el.dataset.id); startWizard('expense', { amount: String(f.amount), categoryId: f.categoryId, fixedId: f.id, note: f.name }); },
   'add-fixed': () => { S.fixedExp.push({ id: uid(), name: 'Nuevo gasto fijo', amount: 0, categoryId: 'c-servicios', day: S.cutDay }); save(); render(); },
   'del-fixed': el => { S.fixedExp = S.fixedExp.filter(f => f.id !== el.dataset.id); save(); render(); },

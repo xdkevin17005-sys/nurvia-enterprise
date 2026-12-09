@@ -277,13 +277,11 @@ def t_ingreso(a):
             default_acc = None
         acc = account(doc, a.get('cuenta')) if a.get('cuenta') else (default_acc or account(doc, None))
         tid = uid()
-        doc['tx'].append({'id': tid, 'type': 'income', 'amount': amount, 'sourceId': sid, 'projectId': pid, 'clientId': cid, 'to': acc['id'], 'date': date, 'note': a.get('nota', ''), 'pendingDist': acc.get('kind') == 'cash'})
+        pend = acc.get('kind') in ('main', 'cash') and a.get('distribuir', True)
+        doc['tx'].append({'id': tid, 'type': 'income', 'amount': amount, 'sourceId': sid, 'projectId': pid, 'clientId': cid, 'to': acc['id'], 'date': date, 'note': a.get('nota', ''), 'pendingDist': bool(pend)})
         extra = ''
-        if acc.get('kind') == 'main' and a.get('distribuir', True):
-            parts = apply_rules(doc, tid, amount, acc['id'], date)
-            if parts: extra = ' Págate primero: ' + '; '.join(parts) + '.'
-        elif acc.get('kind') == 'cash':
-            extra = ' Quedó en efectivo sin distribuir.'
+        if pend:
+            extra = ' Quedó pendiente de distribuir: usa plan_distribucion para ver cuánto mover a cada meta en el banco.'
         elif acc.get('kind') == 'external':
             extra = ' (Cuenta externa: no suma a tu total.)'
         return f"✅ Ingreso registrado: {money(amount)} de {msg_from} → {acc['name']}.{extra}"
@@ -301,17 +299,68 @@ def t_mover(a):
     return mutate(fn, f'mover {amount}')
 
 
-def t_distribuir(a):
+MIN_META = 1.0
+
+
+def dist_plan(doc):
+    pend = [t for t in doc['tx'] if t['type'] == 'income' and t.get('pendingDist')]
+    accs = {x['id']: x for x in doc['accounts']}
+    by = {}
+    for t in pend:
+        if t['to'] in accs:
+            by.setdefault(t['to'], []).append(t)
+    ids = list(by)
+    main = next((i for i in ids if accs[i].get('kind') == 'main'), ids[0] if ids else None)
+    carry = doc.get('carry') or {}
+    groups = []
+    for acc_id in ids:
+        base = r2(sum(t['amount'] for t in by[acc_id]))
+        rows = []
+        for r in active_rules(doc):
+            c = r2(carry.get(r['id'], 0)) if acc_id == main else 0
+            raw = r2(base * float(r['pct']) / 100 + c)
+            rows.append({'r': r, 'raw': raw, 'big': raw >= MIN_META})
+        groups.append({'acc': accs[acc_id], 'base': base, 'rows': rows})
+    return pend, groups, accs
+
+
+def t_plan(a):
+    doc, _ = load()
+    pend, groups, accs = dist_plan(doc)
+    if not pend: return 'No hay ingresos pendientes de distribuir.'
+    out = [f'Por distribuir: {money(r2(sum(t["amount"] for t in pend)))} de {len(pend)} ingreso(s). Mínimo del banco: $1 por movimiento.']
+    for g in groups:
+        out.append(f"\nDesde {g['acc']['name']} ({money(g['base'])}):")
+        for x in g['rows']:
+            dest = accs[x['r']['accountId']]['name']
+            out.append(f"- {x['r']['name']} {x['r']['pct']}% → {dest}: {money(x['raw'])}" + ('' if x['big'] else ' (menos de $1, se acumula)'))
+    out.append('\nCuando Kevin confirme que lo hizo en el banco, usa confirmar_distribucion.')
+    return '\n'.join(out)
+
+
+def t_confirmar(a):
+    skip = {norm(x) for x in (a.get('omitir') or [])}
+
     def fn(doc):
-        pend = [t for t in doc['tx'] if t['type'] == 'income' and t.get('pendingDist')]
-        if not pend: return 'No hay efectivo pendiente de distribuir.'
-        total = 0
+        pend, groups, accs = dist_plan(doc)
+        if not pend: return 'No hay ingresos pendientes de distribuir.'
+        carry, moved, lines, d = {}, 0, [], today()
+        for g in groups:
+            for x in g['rows']:
+                r = x['r']
+                if not x['big']:
+                    carry[r['id']] = r2(carry.get(r['id'], 0) + x['raw'])
+                    continue
+                if norm(r['name']) in skip:
+                    continue
+                doc['tx'].append({'id': uid(), 'type': 'transfer', 'amount': x['raw'], 'from': g['acc']['id'], 'to': r['accountId'], 'date': d, 'ruleId': r['id'], 'note': r['name']})
+                moved += x['raw']
+                lines.append(f"{r['name']} {money(x['raw'])}")
         for t in pend:
-            apply_rules(doc, t['id'], t['amount'], t['to'], today())
             t['pendingDist'] = False
-            total += t['amount']
-        return f'✅ Distribuidos {money(r2(total))} de efectivo según «Págate primero».'
-    return mutate(fn, 'distribuir efectivo')
+        doc['carry'] = carry
+        return f'✅ Distribución confirmada ({money(r2(moved))}): ' + '; '.join(lines)
+    return mutate(fn, 'confirmar distribución')
 
 
 def t_trabajo(a):
@@ -383,9 +432,10 @@ TOOLS = {
     'resumen_finanzas': (t_resumen, 'Resumen de NURVIA: saldos de cuentas y metas, mes actual (ingresos, págate primero, gastos), efectivo sin distribuir, gastos fijos, clientes que deben y deudas.', {}, []),
     'listar': (t_listar, 'Lista cuentas, categorías de gasto, fuentes de ingreso, clientes o proyectos existentes (útil antes de registrar).', {'que': {'type': 'string', 'enum': ['todo', 'cuentas', 'categorias', 'fuentes', 'clientes', 'proyectos']}}, []),
     'registrar_gasto': (t_gasto, 'Registra un gasto. Ej: "gasté 5 en comida en efectivo".', {'monto': N_('Monto en dólares'), 'categoria': S_('Categoría (ej: Comida, Claude, Salidas). Si no existe se crea.'), 'grupo': {'type': 'string', 'enum': list(GROUPS), 'description': 'Grupo si la categoría es nueva'}, 'cuenta': S_('Cuenta de donde sale: banco/principal (por defecto), efectivo, o nombre de meta'), 'nota': S_('Nota opcional'), 'fecha': S_('AAAA-MM-DD, por defecto hoy')}, ['monto', 'categoria']),
-    'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco se aplica "Págate primero"; si es efectivo queda sin distribuir; si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Aplicar Págate primero (por defecto sí)'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
+    'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
     'mover_dinero': (t_mover, 'Mueve dinero entre cuentas o metas.', {'monto': N_('Monto'), 'desde': S_('Cuenta origen'), 'hacia': S_('Cuenta destino'), 'nota': S_('Nota')}, ['monto', 'desde', 'hacia']),
-    'distribuir_efectivo': (t_distribuir, 'Reparte todo el efectivo pendiente a las metas según Págate primero.', {}, []),
+    'plan_distribucion': (t_plan, 'Muestra cuánto mover a cada meta (Págate primero) de los ingresos pendientes, respetando el mínimo de $1 del banco. No cambia nada.', {}, []),
+    'confirmar_distribucion': (t_confirmar, 'Marca como hecha la distribución después de que Kevin la hizo en su banco. Montos < $1 se acumulan.', {'omitir': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Nombres de reglas que NO movió'}}, []),
     'marcar_trabajo': (t_trabajo, 'Marca el trabajo de un cliente en un proyecto como hecho o pendiente.', {'cliente': S_('Cliente'), 'proyecto': S_('Proyecto (si tiene varios)'), 'hecho': {'type': 'boolean', 'description': 'true = hecho'}}, ['cliente']),
     'agregar_cliente_a_proyecto': (t_agregar_cliente, 'Agrega un cliente (nuevo o guardado) a un proyecto.', {'cliente': S_('Nombre'), 'proyecto': S_('Proyecto'), 'precio': N_('Precio (opcional)'), 'telefono': S_('Teléfono (opcional)')}, ['cliente', 'proyecto']),
     'crear_proyecto': (t_proyecto, 'Crea un proyecto (ej: curso). Por defecto con cuenta propia.', {'nombre': S_('Nombre'), 'precio': N_('Precio por cliente'), 'cuenta': S_('Cuenta donde entra el dinero (opcional)')}, ['nombre']),
