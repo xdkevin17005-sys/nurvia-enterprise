@@ -1,0 +1,308 @@
+/* NURVIA Enterprise — lógica y datos. Mismo formato que la versión anterior (clave 'nubia-v1') para que el MCP y la sincronización sigan funcionando. */
+
+/* ================= utilidades ================= */
+export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
+export const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+export const num = v => r2(parseFloat(String(v ?? '').replace(',', '.')) || 0);
+export const money = n => (n < -0.004 ? '-' : '') + '$' + Math.abs(n || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+export const parseDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+export const shiftMonth = (ym, d) => { const [y, m] = ym.split('-').map(Number); const dt = new Date(y, m - 1 + d, 1); return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`; };
+export const ymOf = iso => { const d = parseDate(iso); const ym = iso.slice(0, 7); return d.getDate() < ((S && S.cutDay) || 5) ? shiftMonth(ym, -1) : ym; };
+export const periodRange = ym => { const c = S.cutDay || 5; const [y, m] = ym.split('-').map(Number); const a = new Date(y, m - 1, c), b = new Date(y, m, c - 1); const f = d => d.toLocaleDateString('es-EC', { day: 'numeric', month: 'short' }); return `${f(a)} – ${f(b)}`; };
+export const fmtDate = iso => parseDate(iso).toLocaleDateString('es-EC', { day: 'numeric', month: 'short' });
+export const fmtDay = iso => {
+  const t = todayISO(); if (iso === t) return 'Hoy';
+  const y = new Date(parseDate(t) - 864e5); const yi = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+  if (iso === yi) return 'Ayer';
+  const s = parseDate(iso).toLocaleDateString('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
+  return s[0].toUpperCase() + s.slice(1);
+};
+export const monthLabel = ym => { const [y, m] = ym.split('-').map(Number); const s = new Date(y, m - 1, 1).toLocaleDateString('es-EC', { month: 'long', year: 'numeric' }).replace(' de ', ' '); return s[0].toUpperCase() + s.slice(1); };
+export const isoAdd = (iso, freq, k) => {
+  const d = parseDate(iso);
+  if (freq === 'semanal') d.setDate(d.getDate() + 7 * k);
+  else if (freq === 'quincenal') d.setDate(d.getDate() + 15 * k);
+  else d.setMonth(d.getMonth() + k);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+export const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+export const PALETTE = ['#4d8dff', '#f2c45a', '#74b9ff', '#ff7f6e', '#b59cff', '#5fd4d0', '#ffa94d', '#f78fb3'];
+export const colorFor = s => PALETTE[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
+export const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+/* ================= estado ================= */
+export const KEY = 'nubia-v1';
+export const GROUPS = {
+  indispensable: { name: 'Indispensables', color: '#74b9ff', icon: '🧱' },
+  necesario: { name: 'Necesarios', color: '#f2c45a', icon: '🧰' },
+  innecesario: { name: 'Innecesarios', color: '#ff7f6e', icon: '🎈' },
+};
+export const SRC_TYPES = {
+  fijo: { name: 'Fijo', color: '#34d399' },
+  variable: { name: 'Variable', color: '#74b9ff' },
+  negocio: { name: 'Negocio', color: '#b59cff' },
+  regalo: { name: 'Regalo', color: '#f78fb3' },
+};
+export const KIND_NAMES = { main: 'Principal', meta: 'Meta', cash: 'Efectivo', project: 'Proyecto', external: 'Externa · no suma a tu dinero' };
+
+export function defaults() {
+  return {
+    version: 1,
+    month: todayISO().slice(0, 7),
+    accounts: [
+      { id: 'principal', name: 'Banco Guayaquil', kind: 'main', icon: '🏦', color: '#4d8dff', goal: 0 },
+      { id: 'diezmo', name: 'Diezmo', kind: 'meta', icon: '🙏', color: '#f2c45a', goal: 0 },
+      { id: 'estabilidad', name: 'Ahorro estabilidad', kind: 'meta', icon: '🛡️', color: '#74b9ff', goal: 500 },
+      { id: 'inversion', name: 'Inversión', kind: 'meta', icon: '📈', color: '#b59cff', goal: 0 },
+      { id: 'deudas', name: 'Fondo para deudas', kind: 'meta', icon: '🧾', color: '#ff7f6e', goal: 0 },
+      { id: 'efectivo', name: 'Efectivo', kind: 'cash', icon: '💵', color: '#5fd4d0', goal: 0 },
+      { id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 },
+    ],
+    cutDay: 5,
+    fixedExp: [{ id: 'f-claude', name: 'Claude', amount: 23, categoryId: 'c-claude', day: 5 }],
+    sources: [
+      { id: 's-tania', name: 'Tania', type: 'fijo', amount: 15 },
+      { id: 's-yomaira', name: 'Yomaira', type: 'fijo', amount: 15 },
+      { id: 's-paola', name: 'Paola', type: 'fijo', amount: 15 },
+      { id: 's-papi', name: 'Papi', type: 'variable', amount: 0 },
+      { id: 's-kleber', name: 'Kleber', type: 'variable', amount: 0 },
+      { id: 's-negocio', name: 'Negocio Kevin', type: 'negocio', amount: 0 },
+      { id: 's-regalo', name: 'Regalo', type: 'regalo', amount: 0 },
+    ],
+    rules: [
+      { id: 'r-diezmo', name: 'Diezmo', pct: 10, accountId: 'diezmo', on: true },
+      { id: 'r-estab', name: 'Ahorro estabilidad', pct: 25, accountId: 'estabilidad', on: true },
+      { id: 'r-deudas', name: 'Pago de deudas', pct: 0, accountId: 'deudas', on: true },
+      { id: 'r-inv', name: 'Inversión', pct: 10, accountId: 'inversion', on: true },
+    ],
+    categories: [
+      { id: 'c-aporte', name: 'Aporte casa', group: 'indispensable', icon: '🏠' },
+      { id: 'c-comida', name: 'Comida', group: 'indispensable', icon: '🍲' },
+      { id: 'c-transporte', name: 'Transporte', group: 'indispensable', icon: '🚌' },
+      { id: 'c-servicios', name: 'Servicios / plan', group: 'indispensable', icon: '📱' },
+      { id: 'c-pelo', name: 'Corte de pelo', group: 'necesario', icon: '💈' },
+      { id: 'c-claude', name: 'Claude', group: 'necesario', icon: '🤖' },
+      { id: 'c-material', name: 'Material de trabajo', group: 'necesario', icon: '🛠️' },
+      { id: 'c-hormiga', name: 'Gastos hormiga', group: 'innecesario', icon: '🐜' },
+      { id: 'c-entret', name: 'Entretenimiento', group: 'innecesario', icon: '🎮' },
+      { id: 'c-salidas', name: 'Salidas', group: 'innecesario', icon: '🍕' },
+    ],
+    tx: [], clients: [], projects: [], debts: [],
+  };
+}
+
+export let S = null;
+try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caudal-v1')) || defaults(); } catch { S = defaults(); }
+export function migrate() {
+  for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp']) S[k] = S[k] || [];
+  if (!S.cutDay) S.cutDay = 5;
+  if (!S.carry) S.carry = {};
+  if (!S.accounts.some(a => a.kind === 'external')) S.accounts.push({ id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 });
+}
+migrate();
+S.month = ymOf(todayISO()); // cada vez que abres, arranca en el periodo actual
+
+/* ---- suscripción para React ---- */
+let version = 0;
+const listeners = new Set();
+export const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
+export const getVersion = () => version;
+export const emit = () => { version++; listeners.forEach(f => f()); };
+let _afterSave = null;
+export const onSave = fn => { _afterSave = fn; };
+/** guarda en el dispositivo, programa la sincronización y avisa a la interfaz */
+export function save() { localStorage.setItem(KEY, JSON.stringify(S)); _afterSave?.(); emit(); }
+export function replaceState(next) { S = next; migrate(); }
+
+/* ================= lógica ================= */
+export const acc = id => S.accounts.find(a => a.id === id);
+export const accName = id => acc(id)?.name || '—';
+export const src = id => S.sources.find(s => s.id === id);
+export const cat = id => S.categories.find(c => c.id === id);
+export const client = id => S.clients.find(c => c.id === id);
+export const project = id => S.projects.find(p => p.id === id);
+export const debt = id => S.debts.find(d => d.id === id);
+
+export function balances() {
+  const b = Object.fromEntries(S.accounts.map(a => [a.id, 0]));
+  const add = (id, v) => { if (id in b) b[id] = r2(b[id] + v); };
+  for (const t of S.tx) {
+    if (t.type === 'income' || t.type === 'debt_in' || t.type === 'adjust') add(t.to, t.amount);
+    else if (t.type === 'expense' || t.type === 'debt_out') add(t.from, -t.amount);
+    else if (t.type === 'transfer') { add(t.from, -t.amount); add(t.to, t.amount); }
+  }
+  return b;
+}
+export const totalOwn = (b = balances()) => r2(S.accounts.filter(a => a.kind !== 'external').reduce((s, a) => s + b[a.id], 0));
+
+export function monthSummary(ym) {
+  const txs = S.tx.filter(t => ymOf(t.date) === ym);
+  const isExt = id => acc(id)?.kind === 'external';
+  const viaExternal = r2(txs.filter(t => t.type === 'income' && isExt(t.to)).reduce((a, t) => a + t.amount, 0));
+  const inc = txs.filter(t => t.type === 'income' && !isExt(t.to));
+  const incomeA = r2(inc.reduce((a, t) => a + t.amount, 0));
+  const byType = {};
+  for (const t of inc) { const ty = t.projectId ? 'proyecto' : (src(t.sourceId)?.type || 'variable'); byType[ty] = r2((byType[ty] || 0) + t.amount); }
+  const byRule = S.rules.map(r => ({ ...r, amount: r2(txs.filter(t => t.type === 'transfer' && t.ruleId === r.id).reduce((a, t) => a + t.amount, 0)) }));
+  const dist = r2(byRule.reduce((a, r) => a + r.amount, 0));
+  const neto = r2(incomeA - dist);
+  const exps = txs.filter(t => t.type === 'expense');
+  const spendable = t => { const k = acc(t.from)?.kind; return k === 'main' || k === 'cash' || !k; };
+  const byGroup = Object.keys(GROUPS).map(g => ({ g, ...GROUPS[g], amount: r2(exps.filter(t => spendable(t) && (cat(t.categoryId)?.group || 'necesario') === g).reduce((a, t) => a + t.amount, 0)) }));
+  const fromMetas = r2(exps.filter(t => !spendable(t)).reduce((a, t) => a + t.amount, 0));
+  const expTotal = r2(byGroup.reduce((a, g) => a + g.amount, 0));
+  return { viaExternal, incomeA, byType, byRule, dist, neto, byGroup, expTotal, fromMetas, saldo: r2(neto - expTotal) };
+}
+
+export function memberPaid(pid, cid) { return r2(S.tx.filter(t => t.type === 'income' && t.projectId === pid && t.clientId === cid).reduce((a, t) => a + t.amount, 0)); }
+export function projectStats(p) {
+  const total = r2(p.members.reduce((a, m) => a + (Number(m.price) || 0), 0));
+  const paid = r2(p.members.reduce((a, m) => a + memberPaid(p.id, m.clientId), 0));
+  return { total, paid, pending: r2(Math.max(0, total - paid)) };
+}
+export function clientPending(cid) {
+  let pending = 0; const items = [];
+  for (const p of S.projects) for (const m of p.members) if (m.clientId === cid) {
+    const owe = r2(Math.max(0, (Number(m.price) || 0) - memberPaid(p.id, cid)));
+    if (owe > 0) { pending += owe; items.push({ p, owe }); }
+  }
+  return { pending: r2(pending), items };
+}
+export function debtStats(d) {
+  const paid = r2(d.payments.reduce((a, p) => a + p.amount, 0));
+  const left = r2(Math.max(0, d.total - paid));
+  let cuota = 0, next = null, overdue = false; const schedule = [];
+  if (d.plan && d.plan.cuotas > 0) {
+    cuota = r2(d.total / d.plan.cuotas);
+    let acc2 = 0;
+    for (let k = 0; k < d.plan.cuotas; k++) {
+      const date = isoAdd(d.plan.start || d.date, d.plan.freq, k);
+      acc2 = r2(acc2 + cuota);
+      schedule.push({ n: k + 1, date, amount: cuota, done: paid + 0.009 >= acc2 });
+    }
+    const nx = schedule.find(s => !s.done);
+    if (nx) { next = nx.date; overdue = nx.date < todayISO(); }
+  } else if (d.due && left > 0) { next = d.due; overdue = d.due < todayISO(); }
+  return { paid, left, cuota, next, overdue, schedule, done: left <= 0.004 };
+}
+export function memberRows(p) {
+  return p.members.map(m => {
+    const c = client(m.clientId); if (!c) return null;
+    const paid = memberPaid(p.id, c.id); const owe = r2(Math.max(0, (Number(m.price) || 0) - paid));
+    return { m, c, paid, owe, status: owe <= 0.004 ? 'pagado' : paid > 0 ? 'abono' : 'debe' };
+  }).filter(Boolean);
+}
+
+export function addIncome({ amount, sourceId, projectId, clientId, to, date, note, rules }) {
+  const id = uid();
+  const k = acc(to)?.kind;
+  S.tx.push({ id, type: 'income', amount, sourceId: sourceId || null, projectId: projectId || null, clientId: clientId || null, to, date, note: note || '', pendingDist: (k === 'cash' || k === 'main') && rules !== false });
+  return id;
+}
+export const pendingCash = accId => S.tx.filter(t => t.type === 'income' && t.pendingDist && (!accId || t.to === accId));
+export const MIN_META = 1; // tu banco: mínimo $1 para meter o sacar de una meta
+export const activeRules = () => S.rules.filter(r => r.on !== false && r.pct > 0 && acc(r.accountId));
+export function distPlan() {
+  const pend = pendingCash().filter(t => acc(t.to));
+  const byAcc = {}; for (const t of pend) (byAcc[t.to] = byAcc[t.to] || []).push(t);
+  const ids = Object.keys(byAcc); const mainId = ids.find(id => acc(id).kind === 'main') || ids[0];
+  const rules = activeRules(); const carry = S.carry || {};
+  const groups = ids.map(accId => {
+    const base = r2(byAcc[accId].reduce((a, t) => a + t.amount, 0));
+    const rows = rules.map(r => { const c = accId === mainId ? r2(carry[r.id] || 0) : 0; const raw = r2(base * r.pct / 100 + c); return { r, raw, carryIn: c, big: raw >= MIN_META }; });
+    const sent = r2(rows.filter(x => x.big).reduce((a, x) => a + x.raw, 0));
+    return { accId, base, rows, n: byAcc[accId].length, free: r2(base - sent) };
+  });
+  return { pend, groups, mainId, total: r2(pend.reduce((a, t) => a + t.amount, 0)) };
+}
+/** sel: { [`${accId}:${ruleId}`]: { on, amount } } — devuelve el total movido o un texto de error */
+export function confirmDist(sel) {
+  const P = distPlan(); const carry = {}; const moves = [];
+  for (const g of P.groups) for (const x of g.rows) {
+    if (!x.big) { carry[x.r.id] = r2((carry[x.r.id] || 0) + x.raw); continue; }
+    const v = sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw };
+    if (!v.on) continue;
+    const a = num(v.amount);
+    if (a > 0 && a < MIN_META) return { error: `${x.r.name}: el banco pide mínimo ${money(MIN_META)}` };
+    if (a > 0) moves.push({ from: g.accId, r: x.r, a });
+  }
+  const date = todayISO(); const batch = uid();
+  for (const m of moves) S.tx.push({ id: uid(), type: 'transfer', amount: m.a, from: m.from, to: m.r.accountId, date, ruleId: m.r.id, batch, note: m.r.name });
+  P.pend.forEach(t => { t.pendingDist = false; });
+  S.carry = carry;
+  save();
+  return { total: r2(moves.reduce((a, m) => a + m.a, 0)) };
+}
+export function deleteTx(id) {
+  const t = S.tx.find(x => x.id === id); if (!t) return;
+  S.tx = S.tx.filter(x => x.id !== id && x.parent !== id);
+  if (t.debtId) { const d = debt(t.debtId); if (d) d.payments = d.payments.filter(p => p.txId !== id); }
+}
+export function fixedStatus(ym) {
+  return S.fixedExp.map(f => ({ f, paid: S.tx.some(t => t.type === 'expense' && t.fixedId === f.id && ymOf(t.date) === ym) }));
+}
+export const sortTx = list => [...list].sort((a, b) => b.date.localeCompare(a.date) || (S.tx.indexOf(b) - S.tx.indexOf(a)));
+
+/** describe un movimiento para mostrarlo en una fila */
+export function txInfo(t) {
+  let ico = '•', title = '', sub = '', amt = '', tone = '';
+  if (t.type === 'income') {
+    const p = project(t.projectId), c = client(t.clientId), s = src(t.sourceId);
+    ico = p ? '📁' : (s?.type === 'regalo' ? '🎁' : s?.type === 'fijo' ? '📌' : '💸');
+    title = p ? `${c?.name || 'Cliente'} · ${p.name}` : (s?.name || 'Ingreso');
+    sub = `Ingreso → ${accName(t.to)}`; amt = '+' + money(t.amount); tone = 'pos';
+  } else if (t.type === 'expense') {
+    const c = cat(t.categoryId); ico = c?.icon || '🧾'; title = c?.name || 'Gasto';
+    sub = `${GROUPS[c?.group]?.name || 'Gasto'} · ${accName(t.from)}`; amt = '-' + money(t.amount); tone = 'neg';
+  } else if (t.type === 'transfer') {
+    ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Págate primero') : 'Movimiento entre cuentas';
+    sub = `${accName(t.from)} → ${accName(t.to)}`; amt = money(t.amount);
+  } else if (t.type === 'adjust') {
+    ico = '✏️'; title = 'Ajuste de saldo'; sub = accName(t.to); amt = (t.amount >= 0 ? '+' : '') + money(t.amount); tone = t.amount >= 0 ? 'pos' : 'neg';
+  } else if (t.type === 'debt_in' || t.type === 'debt_out') {
+    const d = debt(t.debtId); ico = '🤝';
+    title = d ? `${d.person}${d.concept ? ' · ' + d.concept : ''}` : 'Deuda';
+    const inn = t.type === 'debt_in';
+    sub = (t.kindLabel || (inn ? 'Entrada por deuda' : 'Salida por deuda')) + ' · ' + accName(inn ? t.to : t.from);
+    amt = (inn ? '+' : '-') + money(t.amount); tone = inn ? 'pos' : 'neg';
+  }
+  if (t.note && t.type !== 'transfer') sub += ` · ${t.note}`;
+  return { ico, title, sub, amt, tone };
+}
+
+export function periodReport(ym) {
+  const txs = S.tx.filter(t => ymOf(t.date) === ym);
+  const m = monthSummary(ym);
+  const spent = r2(txs.filter(t => t.type === 'expense').reduce((a, t) => a + t.amount, 0));
+  const top = (list, key, label) => { const g = {}; for (const t of list) { const k = key(t); g[k] = g[k] || { ...label(t), v: 0 }; g[k].v = r2(g[k].v + t.amount); } return Object.values(g).sort((a, b) => b.v - a.v).slice(0, 3); };
+  const topExp = top(txs.filter(t => t.type === 'expense'), t => t.categoryId, t => ({ ico: cat(t.categoryId)?.icon || '🧾', name: cat(t.categoryId)?.name || 'Gasto' }));
+  const topInc = top(txs.filter(t => t.type === 'income' && acc(t.to)?.kind !== 'external'), t => t.projectId || t.sourceId, t => t.projectId ? { ico: '📁', name: project(t.projectId)?.name || 'Proyecto' } : { ico: '💸', name: src(t.sourceId)?.name || 'Ingreso' });
+  const topMeta = top(txs.filter(t => t.type === 'transfer' && acc(t.to)?.kind === 'meta'), t => t.to, t => ({ ico: acc(t.to)?.icon || '🎯', name: accName(t.to) }));
+  return { m, spent, topExp, topInc, topMeta, n: txs.length };
+}
+
+/* ---------- registro tipo chat ---------- */
+export function parseSay(text) {
+  const t = norm(text);
+  const m = t.match(/(\d+(?:[.,]\d{1,2})?)/); if (!m) return null;
+  const amount = num(m[1]);
+  const has = name => { const n = norm(name).trim(); return n.length > 2 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t); };
+  const isIncome = /(recib|entr[oa]|me pag|me dio|me transfi|me deposit|cobr|ingres|gane)/.test(t) && !/(gaste|pague|compre)/.test(t);
+  const accWord = /efectivo|cash/.test(t) ? 'efectivo' : /mami|mama/.test(t) ? S.accounts.find(a => a.kind === 'external')?.id : null;
+  if (isIncome) {
+    const c = S.clients.find(c => has(c.name) || has(c.name.split(' ')[0]));
+    let projectId = null; if (c) projectId = (S.projects.find(p => !p.archived && p.members.some(x => x.clientId === c.id) && has(p.name)) || S.projects.find(p => !p.archived && p.members.some(x => x.clientId === c.id && x.price - memberPaid(p.id, c.id) > 0)) || S.projects.find(p => p.members.some(x => x.clientId === c.id)))?.id || null;
+    const sItem = !projectId && (S.sources.find(s => has(s.name)) || (/regal/.test(t) && S.sources.find(s => s.type === 'regalo')));
+    const to = accWord || (projectId ? project(projectId).accountId : 'principal');
+    return { kind: 'income', amount, clientId: projectId ? c.id : null, projectId, sourceId: sItem ? sItem.id : (projectId ? null : S.sources.find(s => s.type === 'variable')?.id), to, note: text.trim() };
+  }
+  const ct = S.categories.find(c => has(c.name) || norm(c.name).split(/\s+/).some(w => w.length > 3 && t.includes(w)));
+  return { kind: 'expense', amount, categoryId: ct?.id || S.categories.find(c => c.group === 'innecesario')?.id, guessed: !ct, from: accWord || 'principal', note: text.trim() };
+}
+
+export function waLink(phone, text) {
+  let p = String(phone || '').replace(/\D/g, ''); if (!p) return '';
+  if (p.startsWith('0')) p = '593' + p.slice(1);
+  return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
+}
