@@ -5,6 +5,40 @@
 const $ = (s, el = document) => el.querySelector(s);
 const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ================= iconos (Lucide) ================= */
+const EMO = {
+  '✓':'Check','＋':'Plus','🎯':'Target','→':'ArrowRight','📁':'Folder','💸':'ArrowDownLeft','🛒':'ShoppingBag','✕':'X','⇄':'ArrowLeftRight',
+  '🤝':'Handshake','🧾':'ReceiptText','📌':'Pin','🔍':'Search','👩':'UserRound','🏦':'Landmark','💵':'Banknote','🏠':'House','👥':'Users',
+  '📊':'ChartColumn','📅':'Calendar','🎉':'PartyPopper','☁️':'Cloud','☁':'Cloud','✅':'CircleCheck','🙏':'HandHeart','🛡️':'ShieldCheck','🛡':'ShieldCheck',
+  '📈':'TrendingUp','🤖':'Bot','🎮':'Gamepad2','🎁':'Gift','✨':'Sparkles','🗓️':'CalendarDays','🗓':'CalendarDays','↑':'ArrowUp','⬇':'Download',
+  '🏷️':'Tag','🏷':'Tag','👤':'User','💬':'MessageCircle','🧱':'Blocks','🧰':'BriefcaseBusiness','🎈':'Popcorn','🍲':'Soup','🚌':'Bus',
+  '📱':'Smartphone','💈':'Scissors','🛠️':'Hammer','🛠':'Hammer','🐜':'Bug','🍕':'Pizza','⚙️':'Settings','⚙':'Settings','✏️':'Pencil','✏':'Pencil',
+  '💰':'Wallet','🌱':'Sprout','🥇':'Medal','🥈':'Medal','🥉':'Medal','💾':'Save','⬆':'Upload','➤':'SendHorizontal','🚗':'Car','✈️':'Plane','✈':'Plane',
+  '🎓':'GraduationCap','💻':'Laptop','🐷':'PiggyBank','💍':'Gem','🏥':'Hospital','⋯':'Ellipsis','←':'ArrowLeft','📞':'Phone','⚠️':'TriangleAlert','⚠':'TriangleAlert',
+  '☰':'List','👋':'',
+};
+const EMO_RE = new RegExp(Object.keys(EMO).sort((a, b) => b.length - a.length).join('|'), 'g'); // las claves no tienen caracteres especiales de regex
+const _svgCache = {};
+function svgIcon(name) {
+  if (!name) return '';
+  if (_svgCache[name]) return _svgCache[name];
+  const L = window.lucide, node = L && L.icons && L.icons[name];
+  if (!node) return null;
+  const el = L.createElement(node); el.setAttribute('class', 'i'); el.setAttribute('aria-hidden', 'true');
+  el.setAttribute('width', '1em'); el.setAttribute('height', '1em'); el.setAttribute('stroke-width', '1.6');
+  return (_svgCache[name] = el.outerHTML);
+}
+const icon = name => svgIcon(name) || '';
+// cambia los emojis del texto (no dentro de etiquetas) por iconos SVG de Lucide
+function iconize(html) {
+  if (!window.lucide) return html;
+  return String(html).split(/(<[^>]*>)/).map((part, i) => {
+    if (i % 2) return part;
+    return part.replace(EMO_RE, m => { const sv = svgIcon(EMO[m]); return sv === null ? m : sv; });
+  }).join('');
+}
+function setHTML(el, html) { el.innerHTML = iconize(html); return el; }
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 const num = v => r2(parseFloat(String(v ?? '').replace(',', '.')) || 0);
 const money = n => (n < -0.004 ? '-' : '') + '$' + Math.abs(n).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -253,6 +287,157 @@ function fixedStatus(ym) {
   return S.fixedExp.map(f => ({ f, paid: S.tx.some(t => t.type === 'expense' && t.fixedId === f.id && ymOf(t.date) === ym) }));
 }
 
+
+/* ================= movimiento (Motion · estilo Apple) ================= */
+const REDUCED = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IS_DESK = () => matchMedia('(min-width: 900px)').matches;
+const SPRING = { type: 'spring', bounce: 0, duration: 0.45 };          // críticamente amortiguado
+const SPRING_SOFT = { type: 'spring', bounce: 0.18, duration: 0.5 };  // solo tras un gesto con impulso
+let _lastView = null, _firstPaint = true;
+const _counts = {};
+function enterView(changed) {
+  const M = window.Motion;
+  // números: cuentan desde su último valor (o desde 0 la primera vez)
+  document.querySelectorAll('#view [data-count]').forEach((el, i) => {
+    const key = el.dataset.key || 'c' + i, to = +el.dataset.count || 0;
+    const from = _counts[key] ?? (_firstPaint ? 0 : to); _counts[key] = to;
+    if (!M || REDUCED() || Math.abs(from - to) < 0.005) return;
+    el.textContent = money(from);
+    setTimeout(() => { if (el.isConnected) el.textContent = money(to); }, 1400);
+    M.animate(from, to, { duration: _firstPaint ? 1.1 : 0.7, ease: [0.16, 1, 0.3, 1], onUpdate: v => { el.textContent = money(v); } });
+  });
+  if (!M || REDUCED()) { _firstPaint = false; return; }
+  if (_firstPaint) {
+    // entrada de apertura: la tarjeta principal se enfoca y lo demás sube en cascada
+    const hero = document.querySelector('#view .hero');
+    if (hero) {
+      M.animate(hero, { opacity: [0, 1], scale: [0.96, 1], filter: ['blur(10px)', 'blur(0px)'] }, { duration: 0.9, ease: [0.16, 1, 0.3, 1] });
+      const line = hero.querySelector('.hero-line'); if (line) M.animate(line, { scaleX: [0, 1] }, { duration: 1.1, delay: 0.25, ease: [0.65, 0, 0.35, 1] });
+    }
+    const els = [...document.querySelectorAll('#view .page-head, #view .card:not(.hero), #view .stat, #view .quick > button')];
+    M.animate(els, { opacity: [0, 1], y: [14, 0], filter: ['blur(6px)', 'blur(0px)'] }, { duration: 0.6, delay: M.stagger(0.035, { startDelay: 0.12 }), ease: [0.16, 1, 0.3, 1] });
+    const side = document.querySelectorAll('.sidebar .nav-item'); if (side.length) M.animate(side, { opacity: [0, 1], x: [-8, 0] }, { duration: 0.45, delay: M.stagger(0.03, { startDelay: 0.1 }), ease: [0.16, 1, 0.3, 1] });
+    _firstPaint = false;
+  } else if (changed && !document.startViewTransition) {
+    const els = document.querySelectorAll('#view .page-head, #view .card, #view .stat');
+    M.animate(els, { opacity: [0, 1], y: [8, 0] }, { duration: 0.35, delay: M.stagger(0.02), ease: [0.16, 1, 0.3, 1] });
+  }
+}
+
+/* ---- hoja: resorte al abrir/cerrar y arrastrar para cerrar (celular) ---- */
+let _sheetTok = 0;
+function sheetIn(sh) {
+  const M = window.Motion; if (!M || REDUCED()) return;
+  const tok = ++_sheetTok;
+  setTimeout(() => { if (tok === _sheetTok && sh.classList.contains('open') && !_sheetClosing) { sh.style.opacity = ''; sh.style.filter = ''; sh.style.transform = 'none'; } }, 700);
+  if (IS_DESK() || matchMedia('(min-width: 700px)').matches) M.animate(sh, { opacity: [0, 1], scale: [0.94, 1], filter: ['blur(8px)', 'blur(0px)'] }, SPRING);
+  else M.animate(sh, { y: [sh.offsetHeight || 600, 0] }, { type: 'spring', bounce: 0, duration: 0.5 });
+}
+let _sheetClosing = false;
+function sheetOut(sh, velocity = 0) {
+  const M = window.Motion, tok = ++_sheetTok; _sheetClosing = true;
+  let fin = false;
+  const done = () => { if (fin || tok !== _sheetTok) return; fin = true; _sheetClosing = false; sh.classList.remove('open'); sh.style.transform = ''; sh.style.opacity = ''; sh.style.filter = ''; };
+  setTimeout(done, 520); // respaldo por si el navegador pausa los cuadros
+  if (!M || REDUCED()) return done();
+  const wide = matchMedia('(min-width: 700px)').matches;
+  const anim = wide ? M.animate(sh, { opacity: 0, scale: 0.96, filter: 'blur(6px)' }, { duration: 0.2, ease: [0.4, 0, 1, 1] })
+                    : M.animate(sh, { y: sh.offsetHeight + 40 }, { type: 'spring', bounce: 0, duration: 0.4, velocity });
+  anim.then(done);
+}
+function projectMomentum(v, d = 0.998) { return (v / 1000) * d / (1 - d); }
+function rubber(x, dim, c = 0.55) { return (x * dim * c) / (dim + c * Math.abs(x)); }
+function setupSheetDrag() {
+  if (window.Motion && !REDUCED()) document.documentElement.classList.add('has-motion');
+  const sh = $('#sheet'); let st = null;
+  sh.addEventListener('pointerdown', e => {
+    if (matchMedia('(min-width: 700px)').matches || !window.Motion || e.button > 0) return;
+    const top = sh.getBoundingClientRect().top;
+    if (e.clientY - top > 56 || sh.scrollTop > 0 || e.target.closest('input,textarea,select')) return;
+    st = { y0: e.clientY, hist: [[e.clientY, e.timeStamp]], id: e.pointerId, moved: false };
+  });
+  sh.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const dy = e.clientY - st.y0;
+    if (!st.moved && Math.abs(dy) < 8) return;
+    if (!st.moved) { st.moved = true; try { sh.setPointerCapture(e.pointerId); } catch (_) {} }
+    st.hist.push([e.clientY, e.timeStamp]); if (st.hist.length > 5) st.hist.shift();
+    const y = dy >= 0 ? dy : rubber(dy, sh.offsetHeight);
+    sh.style.transform = `translateY(${y}px)`;
+    $('#backdrop').style.opacity = String(Math.max(0.2, 1 - Math.max(0, dy) / (sh.offsetHeight * 1.2)));
+  });
+  const end = e => {
+    if (!st || e.pointerId !== st.id) return;
+    const s0 = st; st = null; if (!s0.moved) return;
+    const [[y1, t1]] = s0.hist, [y2, t2] = s0.hist[s0.hist.length - 1];
+    const v = t2 > t1 ? (y2 - y1) / (t2 - t1) * 1000 : 0;
+    const dy = e.clientY - s0.y0;
+    $('#backdrop').style.opacity = '';
+    if (dy + projectMomentum(v) > sh.offsetHeight * 0.4) { closeSheet(v); return; }
+    window.Motion.animate(sh, { y: 0 }, { ...SPRING_SOFT, velocity: v });
+  };
+  sh.addEventListener('pointerup', end); sh.addEventListener('pointercancel', end);
+}
+
+/* ---- isla flotante (PC) ---- */
+const ISL = { open: false, msg: false, t: null, hov: null };
+function islandData() {
+  const b = balances();
+  return {
+    total: r2(S.accounts.filter(a => a.kind !== 'external').reduce((s, a) => s + b[a.id], 0)),
+    pend: r2(pendingCash().reduce((a, t) => a + t.amount, 0)),
+    fx: fixedStatus(ymOf(todayISO())).filter(x => !x.paid),
+  };
+}
+const SYNC_TXT = { off: 'Sin sincronizar', idle: 'Sincronizado', ok: 'Sincronizado', busy: 'Sincronizando', err: 'Error al sincronizar' };
+function renderIsland() {
+  const el = $('#island'); if (!el || ISL.msg) return;
+  const d = islandData(), pending = d.pend >= 0.01;
+  const compact = pending
+    ? `<span class="isl-dot gold"></span><span class="isl-lbl">Por distribuir</span><b class="num">${money(d.pend)}</b>`
+    : `<span class="isl-dot ${syncState}"></span><span class="isl-lbl">${esc(periodRange(S.month))}</span><b class="num">${money(d.total)}</b>`;
+  const more = `
+    <div class="isl-grid">
+      <div><small>Patrimonio</small><b class="num">${money(d.total)}</b></div>
+      <div><small>Por distribuir</small><b class="num ${pending ? 'gold' : ''}">${money(d.pend)}</b></div>
+      <div><small>Gasto fijo pendiente</small><b>${d.fx.length ? esc(d.fx[0].f.name) + ' · ' + money(d.fx[0].f.amount) : 'Al día'}</b></div>
+    </div>
+    <div class="isl-acts">
+      <button class="btn btn-sm btn-primary" data-action="wizard" data-kind="income">＋ Ingreso</button>
+      <button class="btn btn-sm" data-action="wizard" data-kind="expense">🛒 Gasto</button>
+      ${pending ? '<button class="btn btn-sm" data-action="dist-cash">🎯 Distribuir</button>' : ''}
+      <span class="isl-sync"><span class="isl-dot ${syncState}"></span>${SYNC_TXT[syncState] || ''}</span>
+    </div>`;
+  setHTML(el, `<div class="isl-c">${compact}</div><div class="isl-m">${more}</div>`);
+  sizeIsland();
+}
+function sizeIsland() {
+  const el = $('#island'); if (!el) return;
+  const box = el.querySelector(ISL.msg ? '.isl-msg' : ISL.open ? '.isl-m' : '.isl-c'); if (!box) return;
+  el.classList.toggle('open', ISL.open && !ISL.msg); el.classList.toggle('msg', ISL.msg);
+  el.style.width = box.offsetWidth + 'px'; el.style.height = box.offsetHeight + 'px';
+}
+function islandToast(html) {
+  const el = $('#island'); if (!el) return false;
+  ISL.msg = true; clearTimeout(ISL.t);
+  const old = el.querySelector('.isl-msg'); if (old) old.remove();
+  el.insertAdjacentHTML('beforeend', `<div class="isl-msg">${iconize(html)}</div>`);
+  requestAnimationFrame(sizeIsland);
+  ISL.t = setTimeout(() => { ISL.msg = false; sizeIsland(); setTimeout(() => { if (!ISL.msg) renderIsland(); }, 450); }, 2400);
+  return true;
+}
+function setupIsland() {
+  const el = $('#island'); if (!el) return;
+  const set = v => { if (ISL.open === v) return; ISL.open = v; sizeIsland(); };
+  el.addEventListener('mouseenter', () => { clearTimeout(ISL.hov); ISL.hov = setTimeout(() => set(true), 90); });
+  el.addEventListener('mouseleave', () => { clearTimeout(ISL.hov); ISL.hov = setTimeout(() => set(false), 220); });
+  el.addEventListener('focusin', () => set(true));
+  el.addEventListener('focusout', e => { if (!el.contains(e.relatedTarget)) set(false); });
+  el.addEventListener('click', e => { if (!e.target.closest('[data-action]')) set(!ISL.open); else set(false); });
+  addEventListener('keydown', e => { if (e.key === 'Escape') set(false); });
+  renderIsland();
+}
+
 /* ================= render principal ================= */
 const NAV = [
   { v: 'inicio', ico: '🏠', name: 'Inicio' },
@@ -265,14 +450,17 @@ const NAV = [
 ];
 function renderNav() {
   const item = n => `<button class="nav-item ${UI.view === n.v || UI.view === n.also ? 'active' : ''}" data-action="go" data-view="${n.v}"><span class="ico">${n.ico}</span>${n.name}</button>`;
-  $('#sideNav').innerHTML = NAV.map(item).join('');
+  setHTML($('#sideNav'), NAV.map(item).join(''));
   const mob = NAV.filter(n => !n.desktopOnly);
-  $('#bottomNav').innerHTML = item(mob[0]) + item(mob[1]) + `<button class="nav-fab" data-action="quick" aria-label="Registrar">＋</button>` + item(mob[2]) + item(mob[3]);
+  setHTML($('#bottomNav'), item(mob[0]) + item(mob[1]) + `<button class="nav-fab" data-action="quick" aria-label="Registrar">＋</button>` + item(mob[2]) + item(mob[3]));
 }
 function render() {
-  renderNav();
   const v = VIEWS[UI.view] ? UI.view : 'inicio';
-  $('#view').innerHTML = VIEWS[v]();
+  const key = v + ':' + (UI.projectId || ''), changed = _lastView !== null && key !== _lastView;
+  _lastView = key;
+  const paint = () => { renderNav(); setHTML($('#view'), VIEWS[v]()); enterView(changed); if (changed) window.scrollTo(0, 0); };
+  if (changed && document.startViewTransition && !REDUCED()) document.startViewTransition(paint); else paint();
+  renderIsland();
   document.title = `NURVIA · ${v === 'proyecto' ? (project(UI.projectId)?.name || 'Proyecto') : NAV.find(n => n.v === v)?.name || ''}`;
   renderSyncDot();
 }
@@ -301,7 +489,7 @@ function txRow(t) {
     amt = (inn ? '+' : '-') + money(t.amount); cls = inn ? 'pos' : 'neg';
   }
   if (t.note && t.type !== 'transfer') sub += ` · ${t.note}`;
-  return `<div class="tx" data-action="tx" data-id="${t.id}"><div class="tx-ico">${ico}</div><div class="tx-main"><div class="tx-title">${esc(title)}</div><div class="tx-sub">${esc(sub)}</div></div><div class="tx-amt ${cls}">${amt}</div></div>`;
+  return `<div class="tx" data-action="tx" data-id="${t.id}"><div class="tx-ico ${cls}">${ico}</div><div class="tx-main"><div class="tx-title">${esc(title)}</div><div class="tx-sub">${esc(sub)}</div></div><div class="tx-amt ${cls}">${amt}</div></div>`;
 }
 const sortTx = list => [...list].sort((a, b) => b.date.localeCompare(a.date) || (S.tx.indexOf(b) - S.tx.indexOf(a)));
 
@@ -330,15 +518,16 @@ VIEWS.inicio = () => {
   typeNames.fijo = 'Fijos'; typeNames.variable = 'Variables'; typeNames.negocio = 'Negocio'; typeNames.regalo = 'Regalos';
 
   return `
-  <div class="page-head"><div><p>${hi}, Kevin 👋</p><h1>Tu dinero hoy</h1></div></div>
+  <div class="page-head"><div><p>Periodo ${periodRange(S.month)}</p><h1>Tu dinero hoy</h1></div></div>
   <div class="grid grid-2">
     <div class="grid">
       <div class="card hero">
         <div class="label">Patrimonio total</div>
-        <div class="total num">${money(total)}</div>
+        <span class="hero-line"></span>
+        <div class="total num" data-count="${total}" data-key="total">${money(total)}</div>
         <div class="hero-split">
-          <div><b>${money(b.principal ?? 0)}</b><span>${esc(accName('principal'))}</span></div>
-          <div><b>${money(metasSum)}</b><span>En ${metas.length} metas</span></div>
+          <div><b data-count="${b.principal ?? 0}" data-key="principal">${money(b.principal ?? 0)}</b><span>${esc(accName('principal'))}</span></div>
+          <div><b data-count="${metasSum}" data-key="metas">${money(metasSum)}</b><span>En ${metas.length} metas</span></div>
           ${projAccs.length ? `<div><b>${money(r2(projAccs.reduce((a, p) => a + b[p.id], 0)))}</b><span>En proyectos</span></div>` : ''}
           ${b.efectivo !== undefined ? `<div><b>${money(b.efectivo)}</b><span>Efectivo</span></div>` : ''}
         </div>
@@ -403,7 +592,7 @@ VIEWS.cuentas = () => {
     const pct = a.goal > 0 ? Math.min(100, b[a.id] / a.goal * 100) : 0;
     const rule = S.rules.find(r => r.accountId === a.id && r.on && r.pct > 0);
     return `<div class="card tap acc ${a.kind === 'main' ? 'main' : ''}" data-action="account" data-id="${a.id}">
-      <div class="acc-top"><div class="acc-ico" style="background:${a.color}22">${a.icon}</div><div><div class="acc-name">${esc(a.name)}</div><div class="faint small">${KIND_NAMES[a.kind]}${rule ? ` · recibe ${rule.pct}%` : ''}</div></div></div>
+      <div class="acc-top"><div class="acc-ico" style="background:${a.color}1c;color:${a.color}">${a.icon}</div><div><div class="acc-name">${esc(a.name)}</div><div class="faint small">${KIND_NAMES[a.kind]}${rule ? ` · recibe ${rule.pct}%` : ''}</div></div></div>
       <div class="acc-bal num ${b[a.id] < 0 ? 'neg' : ''}">${money(b[a.id])}</div>
       ${a.goal ? `<div class="row between small muted" style="margin-top:8px"><span>Meta ${money(a.goal)}</span><span>${Math.round(pct)}%</span></div><div class="bar" style="margin-top:6px"><span style="width:${pct}%;background:${a.color}"></span></div>` : ''}
     </div>`;
@@ -476,7 +665,7 @@ VIEWS.deudas = () => {
   <div class="tabs"><button class="tab ${tab === 'medeben' ? 'active' : ''}" data-action="dtab" data-tab="medeben">Me deben</button><button class="tab ${tab === 'debo' ? 'active' : ''}" data-action="dtab" data-tab="debo">Yo debo</button></div>
   <div class="card" style="margin-bottom:14px"><div class="muted small">${tab === 'debo' ? 'Total que debes' : 'Total que te deben'}</div><div class="num ${tab === 'debo' ? 'neg' : 'pos'}" style="font-size:32px;font-weight:800">${money(r2(totalLeft + projTotal))}</div>
     ${projTotal ? `<div class="muted small">${money(totalLeft)} en préstamos · ${money(projTotal)} pendiente de proyectos</div>` : ''}</div>
-  ${list.length ? `<div class="cards">${list.map(dcard).join('')}</div>` : (projPend.length ? '' : `<div class="card empty"><span class="big">${tab === 'debo' ? '🎉' : '🤝'}</span>${tab === 'debo' ? 'No debes nada. ¡Así se hace!' : 'Nadie te debe por ahora.'}</div>`)}
+  ${list.length ? `<div class="cards">${list.map(dcard).join('')}</div>` : (projPend.length ? '' : `<div class="card empty"><span class="big">${tab === 'debo' ? '🎉' : '🤝'}</span>${tab === 'debo' ? 'No debes nada' : 'Nadie te debe por ahora.'}</div>`)}
   ${projPend.length ? `<div class="group-label" style="margin:22px 2px 10px">Pendiente de clientes (proyectos)</div><div class="card"><div class="tx-list">${projPend.map(x => `<div class="tx" data-action="client" data-id="${x.c.id}"><div class="avatar" style="background:${colorFor(x.c.name)}">${esc(initials(x.c.name))}</div><div class="tx-main"><div class="tx-title">${esc(x.c.name)}</div><div class="tx-sub">${x.items.map(i => esc(i.p.name)).join(', ')}</div></div><span class="tx-amt pos">${money(x.pending)}</span></div>`).join('')}</div></div>` : ''}`;
 };
 
@@ -607,27 +796,29 @@ VIEWS.ajustes = () => {
 /* ================= sheets ================= */
 function openSheet(html, keepWizard) {
   if (!keepWizard) W = null;
-  $('#sheet').innerHTML = html; $('#sheet').classList.add('open'); $('#backdrop').classList.add('open');
-  $('#sheet').scrollTop = 0;
+  const sh = $('#sheet'), was = sh.classList.contains('open') && !_sheetClosing;
+  if (_sheetClosing) { _sheetTok++; _sheetClosing = false; }
+  setHTML(sh, html); sh.classList.add('open'); $('#backdrop').classList.add('open');
+  sh.scrollTop = 0;
+  if (!was) sheetIn(sh);
   setTimeout(() => { const f = $('#sheet [autofocus]'); if (f) { f.focus(); if (f.select) f.select(); } }, 330);
 }
-function closeSheet() { $('#sheet').classList.remove('open'); $('#backdrop').classList.remove('open'); W = null; }
+function closeSheet(velocity) { $('#backdrop').classList.remove('open'); W = null; sheetOut($('#sheet'), typeof velocity === 'number' ? velocity : 0); }
 const sheetHead = t => `<div class="sheet-head"><h2>${t}</h2><button class="icon-btn" data-action="close-sheet" aria-label="Cerrar">✕</button></div>`;
 const fval = name => $(`#sheet [name="${name}"]`)?.value ?? '';
 const fchk = name => !!$(`#sheet [name="${name}"]`)?.checked;
 
 function toast(msg, burst) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  if (burst && navigator.vibrate) navigator.vibrate(12);
+  if (IS_DESK() && islandToast(esc(msg))) { if (burst && !REDUCED()) confetti(); return; }
+  const t = $('#toast'); setHTML(t, esc(msg)); t.classList.add('show');
   clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
   if (burst && !matchMedia('(prefers-reduced-motion: reduce)').matches) confetti();
 }
 function confetti() {
-  const cx = innerWidth / 2, cy = innerHeight - 140;
-  for (let i = 0; i < 22; i++) {
-    const s = document.createElement('i'); s.className = 'burst'; s.style.background = PALETTE[i % PALETTE.length];
-    s.style.left = cx + 'px'; s.style.top = cy + 'px'; document.body.appendChild(s);
-    const a = Math.random() * Math.PI - Math.PI, d = 90 + Math.random() * 140;
-    s.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 60}px) rotate(${Math.random() * 540}deg)`, opacity: 0 }], { duration: 900 + Math.random() * 400, easing: 'cubic-bezier(.2,.7,.3,1)' }).onfinish = () => s.remove();
+  if (window.confetti) {
+    const o = { particleCount: 70, spread: 70, startVelocity: 32, ticks: 160, scalar: .9, colors: ['#3b82f6', '#60a5fa', '#e9c46a', '#f4ead5', '#34d399'], origin: { y: .85 }, disableForReducedMotion: true };
+    window.confetti(o); return;
   }
 }
 
@@ -747,7 +938,7 @@ function renderWizard(open) {
     <div class="wz-q">${s.q}</div>
     <div class="wz-body">${s.body(W.d)}</div>
     <div class="sheet-foot">${W.i > 0 ? '<button class="btn" data-action="wz-back">Atrás</button>' : ''}<button class="btn btn-primary" data-action="wz-next" id="wzNext" ${s.ok(W.d) ? '' : 'disabled'}>${last ? 'Guardar ✓' : 'Siguiente →'}</button></div>`;
-  if (open) openSheet(html, true); else { $('#sheet').innerHTML = html; const f = $('#sheet [autofocus]'); if (f && matchMedia('(min-width: 700px)').matches) f.focus(); }
+  if (open) openSheet(html, true); else { setHTML($('#sheet'), html); const f = $('#sheet [autofocus]'); if (f && matchMedia('(min-width: 700px)').matches) f.focus(); }
 }
 function wzRefreshOk() { const s = wSteps()[W.i]; const b = $('#wzNext'); if (b) b.disabled = !s.ok(W.d); }
 function wzNext() {
@@ -866,7 +1057,7 @@ function palItems(q) {
 function renderPal(q) {
   PAL = palItems(q); let g = '', html = '';
   PAL.forEach((it, i) => { if (it.g !== g) { g = it.g; html += `<div class="pal-group">${g}</div>`; } html += `<button class="pal-item ${i === 0 ? 'first' : ''}" data-action="pal" data-i="${i}"><span class="ico">${it.ico}</span><span><b>${esc(it.t)}</b>${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></button>`; });
-  const box = $('#palRes'); if (box) box.innerHTML = html || '<div class="empty">Sin resultados</div>';
+  const box = $('#palRes'); if (box) setHTML(box, html || '<div class="empty">Sin resultados</div>');
 }
 function openPalette() {
   openSheet(`<div class="pal-input"><span>🔍</span><input id="palQ" placeholder="Busca clientes, proyectos, movimientos o un comando…" autocomplete="off" autofocus><button class="icon-btn" data-action="close-sheet" aria-label="Cerrar">✕</button></div><div id="palRes"></div><p class="faint small" style="margin:12px 4px 0">Tip: escribe «Ana me pagó 25» o «gasté 4 en pelo» para registrar. Atajo: Ctrl + K</p>`);
@@ -883,6 +1074,7 @@ const docOf = st => { const d = JSON.parse(JSON.stringify(st)); delete d.month; 
 const b64e = str => { const b = new TextEncoder().encode(str); let s2 = ''; for (let i = 0; i < b.length; i += 0x8000) s2 += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s2); };
 const b64d = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, '')), c => c.charCodeAt(0)));
 function renderSyncDot() {
+  if (!ISL.msg) renderIsland();
   document.querySelectorAll('.sync-dot').forEach(b => { b.className = `icon-btn sync-dot ${{ ok: 'ok', busy: 'busy', err: 'err' }[syncState] || ''}`; b.title = { off: 'Sincronización apagada', idle: 'Sincronizado', ok: 'Sincronizado', busy: 'Sincronizando…', err: 'Error al sincronizar' }[syncState]; });
 }
 async function gh(method, body) {
@@ -1184,7 +1376,7 @@ function debtDetail(id) {
     ${!st.done ? `<div class="card" style="background:var(--surface)"><div class="group-label" style="margin-bottom:10px">Registrar ${debo ? 'pago que hice' : 'pago que recibí'}</div>
       <div class="field-row"><label class="field"><span>Monto</span><input name="pay-amt" type="number" inputmode="decimal" value="${st.cuota ? Math.min(st.cuota, st.left) : st.left}"></label><label class="field"><span>Fecha</span><input name="pay-date" type="date" value="${todayISO()}"></label></div>
       <label class="field"><span>${debo ? 'Sale de' : 'Entra a'}</span><select name="pay-acc">${S.accounts.map(a => `<option value="${a.id}" ${(debo && a.id === 'deudas') || (!debo && a.id === 'principal') ? 'selected' : ''}>${esc(a.icon + ' ' + a.name)}</option>`).join('')}<option value="">— No mover dinero —</option></select></label>
-      <button class="btn btn-primary btn-block" data-action="pay-debt" data-id="${d.id}">Registrar pago ✓</button></div>` : '<div class="card empty" style="padding:16px"><span class="big">🎉</span>¡Deuda saldada!</div>'}
+      <button class="btn btn-primary btn-block" data-action="pay-debt" data-id="${d.id}">Registrar pago ✓</button></div>` : '<div class="card empty" style="padding:16px"><span class="big">✓</span>Deuda saldada</div>'}
     ${st.schedule.length ? `<div class="group-label" style="margin-top:16px">Plan: ${d.plan.cuotas} cuotas ${d.plan.freq}es de ${money(st.cuota)}</div>
       ${st.schedule.map(s => `<div class="flow-line"><span class="lbl">${s.done ? '✅' : s.date < todayISO() ? '⚠️' : '⏳'} Cuota ${s.n} · ${fmtDate(s.date)}</span><span class="num ${s.done ? 'faint' : ''}">${money(s.amount)}</span></div>`).join('')}` : ''}
     ${d.payments.length ? `<div class="group-label" style="margin-top:16px">Pagos registrados</div>${[...d.payments].reverse().map(p => `<div class="flow-line"><span class="lbl">${fmtDate(p.date)}</span><span class="row"><b class="num">${money(p.amount)}</b><button class="del-btn" data-action="del-payment" data-d="${d.id}" data-pid="${p.id}" aria-label="Borrar pago">✕</button></span></div>`).join('')}` : ''}
@@ -1201,7 +1393,7 @@ function payDebt(id) {
     S.tx.push(t); p.txId = t.id;
   }
   d.payments.push(p); save(); render(); debtDetail(id);
-  toast(debtStats(d).done ? '¡Deuda saldada! 🎉' : 'Pago registrado ✓', debtStats(d).done);
+  toast(debtStats(d).done ? 'Deuda saldada' : 'Pago registrado ✓', debtStats(d).done);
 }
 
 /* ---------- detalle de movimiento ---------- */
@@ -1374,6 +1566,7 @@ $('#importFile').addEventListener('change', async e => {
   e.target.value = '';
 });
 
+setupSheetDrag(); setupIsland();
 render();
 if (SY) { syncNow(); setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 60000); }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
