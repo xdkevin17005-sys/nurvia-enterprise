@@ -95,18 +95,49 @@ def period(iso, cut):
     return f'{y}-{m:02d}'
 
 
-def find(items, name, key='name'):
+class Ambiguo(ValueError):
+    pass
+
+
+def words(s):
+    return norm(s).replace('/', ' ').split()
+
+
+def matches(items, name, key='name'):
+    """Coincidencias por palabras completas. Un nombre completo (2+ palabras) exacto gana."""
     if not name:
-        return None
-    n = norm(name)
+        return []
     for it in items:
-        if it.get('id') == name or norm(it.get(key)) == n:
-            return it
-    for it in items:
-        v = norm(it.get(key))
-        if v and (n in v or v in n):
-            return it
-    return None
+        if it.get('id') == name:
+            return [it]
+    q = words(name)
+    exact = [it for it in items if words(it.get(key)) == q]
+    if exact and len(q) > 1:
+        return exact
+    return [it for it in items if q and all(w in words(it.get(key)) for w in q)]
+
+
+def find(items, name, key='name'):
+    m = matches(items, name, key)
+    if len(m) > 1:
+        raise Ambiguo(f'«{name}» puede ser varios: ' + ', '.join(f"{x.get(key)} [id {x['id']}]" for x in m) + '. Pregunta a Kevin cuál y usa el nombre completo o el id.')
+    return m[0] if m else None
+
+
+def must(items, name, what, key='name'):
+    it = find(items, name, key)
+    if not it:
+        raise ValueError(f'No encontré {what} «{name}». Hay: ' + (', '.join(str(x.get(key)) for x in items) or '—'))
+    return it
+
+
+def new_client(doc, name, phone='', single_ok=False):
+    name = name.strip()
+    if len(name.split()) < 2 and not single_ok:
+        raise ValueError(f'Para crear al cliente «{name}» falta el apellido. Pregúntalo.')
+    c = {'id': uid(), 'name': name, 'phone': phone, 'note': ''}
+    doc['clients'].append(c)
+    return c
 
 
 def account(doc, name, default_kind='main'):
@@ -179,17 +210,29 @@ def t_resumen(a):
     cats = {c['id']: c for c in doc['categories']}
     groups = {}
     for t in txs:
-        if t['type'] == 'expense':
+        if t['type'] == 'expense' and kind.get(t.get('from')) in ('main', 'cash', None):
             g = cats.get(t.get('categoryId'), {}).get('group', 'necesario')
             groups[g] = r2(groups.get(g, 0) + t['amount'])
     spent = r2(sum(groups.values()))
+    metas = r2(sum(t['amount'] for t in txs if t['type'] == 'expense' and kind.get(t.get('from')) not in ('main', 'cash', None)))
     lines += [f'\n## Mes actual ({ym}, inicia el día {cut})', f'- Ingresos A: {money(inc)}', f'- Págate primero: {money(dist)}', f'- Ingreso neto: {money(r2(inc - dist))}']
     for g, n in GROUPS.items():
         lines.append(f'- {n}: {money(groups.get(g, 0))}')
     lines.append(f'- Saldo del mes: {money(r2(inc - dist - spent))}')
+    if metas:
+        lines.append(f'- Pagado desde metas (no resta del saldo del mes): {money(metas)}')
     pend = [t for t in doc['tx'] if t['type'] == 'income' and t.get('pendingDist')]
-    if pend:
-        lines.append(f'\n💵 Efectivo sin distribuir: {money(r2(sum(t["amount"] for t in pend)))}')
+    for acc in doc['accounts']:
+        v = r2(sum(t['amount'] for t in pend if t.get('to') == acc['id']))
+        if v:
+            where = 'en efectivo (billetes)' if acc.get('kind') == 'cash' else f"en el banco ({acc['name']})"
+            lines.append(f'\nSin distribuir {where}: {money(v)}')
+    fijos = [s for s in doc['sources'] if s.get('type') == 'fijo']
+    if fijos:
+        lines.append('\n## Ingresos fijos del mes')
+        for s in fijos:
+            got = r2(sum(t['amount'] for t in txs if t['type'] == 'income' and t.get('sourceId') == s['id']))
+            lines.append(f"- {s['name']} {money(s.get('amount') or 0)}: " + (f'recibido {money(got)}' if got else 'pendiente'))
     fx = doc.get('fixedExp', [])
     if fx:
         lines.append('\n## Gastos fijos')
@@ -232,56 +275,84 @@ def t_gasto(a):
     if amount <= 0: raise ValueError('El monto debe ser mayor a 0')
 
     def fn(doc):
-        c = find(doc['categories'], a.get('categoria'))
+        name = (a.get('categoria') or '').strip()
+        if not name: raise ValueError('Falta la categoría')
+        c = find(doc['categories'], name)
         if not c:
-            c = {'id': uid(), 'name': (a.get('categoria') or 'Otros').strip().capitalize(), 'group': a.get('grupo') or 'necesario', 'icon': '🏷️'}
+            if not a.get('crear'):
+                must(doc['categories'], name, 'la categoría (si es nueva, usa crear=true)')
+            c = {'id': uid(), 'name': name.capitalize(), 'group': a.get('grupo') or 'necesario', 'icon': '🏷️'}
             doc['categories'].append(c)
         acc = account(doc, a.get('cuenta'))
-        fixed = find(doc.get('fixedExp', []), a.get('categoria'))
-        doc['tx'].append({'id': uid(), 'type': 'expense', 'amount': amount, 'categoryId': c['id'], 'from': acc['id'], 'date': a.get('fecha') or today(), 'note': a.get('nota', ''), 'fixedId': fixed['id'] if fixed else None})
-        return f"✅ Gasto registrado: {money(amount)} en {c['name']} ({GROUPS.get(c['group'])}) desde {acc['name']}."
+        fx = [f for f in doc.get('fixedExp', []) if f.get('categoryId') == c['id'] or words(f['name']) == words(name)]
+        doc['tx'].append({'id': uid(), 'type': 'expense', 'amount': amount, 'categoryId': c['id'], 'from': acc['id'], 'date': a.get('fecha') or today(), 'note': a.get('nota', ''), 'fixedId': fx[0]['id'] if fx else None})
+        left = balances(doc)[acc['id']]
+        warn = f' ⚠️ {acc["name"]} queda en {money(left)}.' if left < 0 else ''
+        return f"✅ Gasto registrado: {money(amount)} en {c['name']} ({GROUPS.get(c['group'])}) desde {acc['name']}.{warn}"
     return mutate(fn, f'gasto {amount}')
+
+
+def resolve_person(doc, name):
+    """Busca en fuentes y clientes a la vez. Devuelve (fuente, cliente) de la misma persona."""
+    s, c = matches(doc['sources'], name), matches(doc['clients'], name)
+    people = {tuple(words(x['name'])): x['name'] for x in s + c}
+    if len(people) > 1 or len(s) > 1 or len(c) > 1:
+        raise Ambiguo(f'«{name}» puede ser varios: ' + ', '.join(f"{x['name']} [id {x['id']}]" for x in {tuple(words(y['name'])): y for y in s + c}.values()) + '. Pregunta a Kevin cuál y usa el nombre completo o el id.')
+    s, c = (s[0] if s else None), (c[0] if c else None)
+    if s and not c:
+        c = next((x for x in doc['clients'] if words(x['name']) == words(s['name'])), None)
+    if c and not s:
+        s = next((x for x in doc['sources'] if words(x['name']) == words(c['name'])), None)
+    return s, c
 
 
 def t_ingreso(a):
     amount = r2(a['monto'])
     if amount <= 0: raise ValueError('El monto debe ser mayor a 0')
+    name = (a.get('cliente') or a.get('fuente') or '').strip()
+    if not name: raise ValueError('Falta de quién es el ingreso (cliente o fuente). Pregúntalo.')
 
     def fn(doc):
         date = a.get('fecha') or today()
-        pid = cid = sid = None
-        msg_from = ''
-        if a.get('cliente'):
-            c = find(doc['clients'], a['cliente'])
-            if not c:
-                c = {'id': uid(), 'name': a['cliente'].strip(), 'phone': '', 'note': ''}
-                doc['clients'].append(c)
-            p = find(doc['projects'], a.get('proyecto')) if a.get('proyecto') else None
-            if not p:
-                mine = [x for x in doc['projects'] if any(m['clientId'] == c['id'] for m in x['members'])]
-                p = next((x for x in mine if any(m['clientId'] == c['id'] and float(m.get('price') or 0) - paid(doc, x['id'], c['id']) > 0 for m in x['members'])), mine[0] if mine else None)
-            if not p:
-                raise ValueError(f"{c['name']} no está en ningún proyecto. Indica el proyecto.")
+        s, c = resolve_person(doc, name)
+        p, note = None, a.get('nota', '')
+        if not s and not c:
+            if not a.get('crear'):
+                raise ValueError(f'No conozco a «{name}». Confirma con Kevin; si es nuevo usa crear=true.')
+            if a.get('cliente'):
+                c = new_client(doc, name)
+            else:
+                s = {'id': uid(), 'name': name, 'type': 'variable', 'amount': 0}
+                doc['sources'].append(s)
+        if a.get('proyecto'):
+            p = must(doc['projects'], a['proyecto'], 'el proyecto')
+            if not c: c = new_client(doc, name, single_ok=True)
+        elif c:
+            mine = [x for x in doc['projects'] if not x.get('archived') and any(m['clientId'] == c['id'] for m in x['members'])]
+            owing = [x for x in mine if any(m['clientId'] == c['id'] and float(m.get('price') or 0) - paid(doc, x['id'], c['id']) > 0 for m in x['members'])]
+            if len(owing) > 1:
+                raise Ambiguo(f"{c['name']} debe en varios proyectos: " + ', '.join(x['name'] for x in owing) + '. Pregunta cuál.')
+            p = owing[0] if owing else None
+        if p:
             if not any(m['clientId'] == c['id'] for m in p['members']):
                 p['members'].append({'clientId': c['id'], 'price': p.get('price', 0), 'done': False})
-            pid, cid = p['id'], c['id']
+            s = None
             msg_from = f"{c['name']} · {p['name']}"
             default_acc = next((x for x in doc['accounts'] if x['id'] == p.get('accountId')), None)
         else:
-            s = find(doc['sources'], a.get('fuente'))
-            if not s:
-                s = {'id': uid(), 'name': (a.get('fuente') or 'Otro').strip().capitalize(), 'type': 'variable', 'amount': 0}
-                doc['sources'].append(s)
-            sid = s['id']
-            msg_from = s['name']
+            if not s:  # cliente sin proyecto ni fijo: entra como ingreso del negocio, con su nombre en la nota
+                s = next((x for x in doc['sources'] if x.get('type') == 'negocio'), None)
+                note = f"{c['name']} · {note}" if note else c['name']
+                msg_from = c['name']
+            else:
+                msg_from = s['name']
             default_acc = None
         acc = account(doc, a.get('cuenta')) if a.get('cuenta') else (default_acc or account(doc, None))
-        tid = uid()
         pend = acc.get('kind') in ('main', 'cash') and a.get('distribuir', True)
-        doc['tx'].append({'id': tid, 'type': 'income', 'amount': amount, 'sourceId': sid, 'projectId': pid, 'clientId': cid, 'to': acc['id'], 'date': date, 'note': a.get('nota', ''), 'pendingDist': bool(pend)})
+        doc['tx'].append({'id': uid(), 'type': 'income', 'amount': amount, 'sourceId': s['id'] if s else None, 'projectId': p['id'] if p else None, 'clientId': c['id'] if c else None, 'to': acc['id'], 'date': date, 'note': note, 'pendingDist': bool(pend)})
         extra = ''
         if pend:
-            extra = ' Quedó pendiente de distribuir: usa plan_distribucion para ver cuánto mover a cada meta en el banco.'
+            extra = ' Quedó pendiente de distribuir: usa plan_distribucion para ver cuánto mover a cada meta.'
         elif acc.get('kind') == 'external':
             extra = ' (Cuenta externa: no suma a tu total.)'
         return f"✅ Ingreso registrado: {money(amount)} de {msg_from} → {acc['name']}.{extra}"
@@ -365,11 +436,14 @@ def t_confirmar(a):
 
 def t_trabajo(a):
     def fn(doc):
-        c = find(doc['clients'], a['cliente'])
-        if not c: raise ValueError(f"No encontré al cliente «{a['cliente']}»")
+        c = must(doc['clients'], a['cliente'], 'al cliente')
         ps = [p for p in doc['projects'] if any(m['clientId'] == c['id'] for m in p['members'])]
-        p = find(ps, a.get('proyecto')) if a.get('proyecto') else (ps[0] if len(ps) == 1 else None)
-        if not p: raise ValueError('Indica el proyecto: ' + ', '.join(x['name'] for x in ps))
+        if a.get('proyecto'):
+            p = must(ps, a['proyecto'], 'el proyecto del cliente')
+        elif len(ps) == 1:
+            p = ps[0]
+        else:
+            raise ValueError('Indica el proyecto: ' + (', '.join(x['name'] for x in ps) or 'no está en ninguno'))
         m = next(m for m in p['members'] if m['clientId'] == c['id'])
         m['done'] = bool(a.get('hecho', True))
         return f"✅ {c['name']} en «{p['name']}»: trabajo {'hecho' if m['done'] else 'pendiente'}."
@@ -378,12 +452,10 @@ def t_trabajo(a):
 
 def t_agregar_cliente(a):
     def fn(doc):
-        p = find(doc['projects'], a['proyecto'])
-        if not p: raise ValueError(f"No encontré el proyecto «{a['proyecto']}»")
+        p = must(doc['projects'], a['proyecto'], 'el proyecto')
         c = find(doc['clients'], a['cliente'])
         if not c:
-            c = {'id': uid(), 'name': a['cliente'].strip(), 'phone': a.get('telefono', ''), 'note': ''}
-            doc['clients'].append(c)
+            c = new_client(doc, a['cliente'], a.get('telefono', ''))
         elif a.get('telefono'):
             c['phone'] = a['telefono']
         if any(m['clientId'] == c['id'] for m in p['members']):
@@ -395,15 +467,14 @@ def t_agregar_cliente(a):
 
 def t_proyecto(a):
     def fn(doc):
-        pid = uid()
-        acc_id = None
+        if any(words(p['name']) == words(a['nombre']) for p in doc['projects']):
+            raise ValueError(f"Ya existe el proyecto «{a['nombre']}»")
         if a.get('cuenta'):
             acc_id = account(doc, a['cuenta'])['id']
         else:
-            acc = {'id': uid(), 'name': a['nombre'], 'kind': 'project', 'icon': '📁', 'color': '#4d8dff', 'goal': 0}
-            doc['accounts'].append(acc)
-            acc_id = acc['id']
-        doc['projects'].append({'id': pid, 'name': a['nombre'], 'price': r2(a.get('precio', 0)), 'accountId': acc_id, 'members': [], 'color': '#4d8dff', 'archived': False, 'created': today()})
+            acc_id = uid()
+            doc['accounts'].append({'id': acc_id, 'name': a['nombre'], 'kind': 'project', 'icon': '📁', 'color': '#4d8dff', 'goal': 0})
+        doc['projects'].append({'id': uid(), 'name': a['nombre'], 'price': r2(a.get('precio', 0)), 'accountId': acc_id, 'members': [], 'color': '#4d8dff', 'archived': False, 'created': today()})
         return f"✅ Proyecto «{a['nombre']}» creado ({money(r2(a.get('precio', 0)))} por cliente)."
     return mutate(fn, 'nuevo proyecto')
 
@@ -422,8 +493,194 @@ def t_movimientos(a):
         elif t['type'] == 'expense': d = f"Gasto {cats.get(t.get('categoryId'), '')} ← {accs.get(t['from'])}"
         elif t['type'] == 'transfer': d = f"Mover {accs.get(t['from'])} → {accs.get(t['to'])}"
         else: d = t['type']
-        out.append(f"{t['date']} · {d} · {money(t['amount'])}" + (f" · {t['note']}" if t.get('note') else ''))
+        out.append(f"{t['date']} · {d} · {money(t['amount'])}" + (f" · {t['note']}" if t.get('note') else '') + f" [id {t['id']}]")
     return '\n'.join(out) or 'Sin movimientos.'
+
+
+def describe(doc, t):
+    names = {x['id']: x['name'] for k in ('accounts', 'categories', 'sources', 'clients') for x in doc[k]}
+    parts = [t['date'], t['type'], money(t['amount'])]
+    parts += [names[t[k]] for k in ('categoryId', 'sourceId', 'clientId') if t.get(k) in names]
+    if t.get('from') in names: parts.append('de ' + names[t['from']])
+    if t.get('to') in names: parts.append('a ' + names[t['to']])
+    if t.get('note'): parts.append(t['note'])
+    return ' · '.join(parts)
+
+
+def tx_by_id(doc, tid):
+    t = next((x for x in doc['tx'] if x['id'] == tid), None)
+    if not t: raise ValueError('No hay ningún movimiento con ese id. Usa movimientos_recientes.')
+    return t
+
+
+def t_borrar_mov(a):
+    doc, _ = load()
+    t = tx_by_id(doc, a['id'])
+    if not a.get('confirmar'):
+        return f'Se borraría: {describe(doc, t)}. Pregunta a Kevin y repite con confirmar=true.'
+
+    def fn(doc):
+        t = tx_by_id(doc, a['id'])
+        doc['tx'] = [x for x in doc['tx'] if x['id'] != t['id'] and x.get('parent') != t['id']]
+        if t.get('debtId'):
+            for d in doc['debts']:
+                d['payments'] = [p for p in d['payments'] if p.get('txId') != t['id']]
+        return f'✅ Borrado: {describe(doc, t)}'
+    return mutate(fn, 'borrar movimiento')
+
+
+def t_corregir_mov(a):
+    def change(doc):
+        t = tx_by_id(doc, a['id'])
+        before = describe(doc, t)
+        if a.get('monto') is not None:
+            if r2(a['monto']) <= 0 and t['type'] != 'adjust': raise ValueError('El monto debe ser mayor a 0')
+            if t.get('debtId'): raise ValueError('Es de una deuda: bórralo y regístralo otra vez')
+            t['amount'] = r2(a['monto'])
+        if a.get('fecha'): t['date'] = a['fecha']
+        if a.get('nota') is not None: t['note'] = a['nota']
+        if a.get('categoria'): t['categoryId'] = must(doc['categories'], a['categoria'], 'la categoría')['id']
+        if a.get('cuenta'):
+            acc = account(doc, a['cuenta'])
+            t['from' if t.get('from') else 'to'] = acc['id']
+            if t['type'] == 'income':
+                t['pendingDist'] = bool(t.get('pendingDist')) and acc.get('kind') in ('main', 'cash')
+        return before, describe(doc, t)
+    if not a.get('confirmar'):
+        before, after = change(load()[0])
+        return f'Antes: {before}\nDespués: {after}\nPregunta a Kevin y repite con confirmar=true.'
+
+    def fn(doc):
+        return '✅ Corregido: ' + change(doc)[1]
+    return mutate(fn, 'corregir movimiento')
+
+
+def t_ajustar(a):
+    def fn(doc):
+        acc = account(doc, a['cuenta'])
+        diff = r2(r2(a['saldo_real']) - balances(doc)[acc['id']])
+        if abs(diff) < 0.01: return f"{acc['name']} ya está en {money(r2(a['saldo_real']))}."
+        doc['tx'].append({'id': uid(), 'type': 'adjust', 'amount': diff, 'to': acc['id'], 'date': today(), 'note': a.get('nota', '')})
+        return f"✅ {acc['name']} ajustada a {money(r2(a['saldo_real']))} (diferencia {money(diff)})."
+    return mutate(fn, 'ajustar saldo')
+
+
+def t_crear_deuda(a):
+    total = r2(a['monto'])
+    if total <= 0: raise ValueError('El monto debe ser mayor a 0')
+
+    def fn(doc):
+        date, cu = a.get('fecha') or today(), int(a.get('cuotas') or 0)
+        d = {'id': uid(), 'dir': a['direccion'], 'person': a['persona'].strip(), 'concept': a.get('concepto', ''), 'total': total, 'date': date, 'payments': [],
+             'plan': {'cuotas': cu, 'freq': a.get('frecuencia', 'mensual'), 'start': a.get('primer_pago') or date} if cu > 0 else None}
+        doc['debts'].append(d)
+        if a.get('cuenta'):
+            acc = account(doc, a['cuenta'])
+            if d['dir'] == 'debo':
+                doc['tx'].append({'id': uid(), 'type': 'debt_in', 'amount': total, 'to': acc['id'], 'date': date, 'debtId': d['id'], 'kindLabel': 'Préstamo recibido'})
+            else:
+                doc['tx'].append({'id': uid(), 'type': 'debt_out', 'amount': total, 'from': acc['id'], 'date': date, 'debtId': d['id'], 'kindLabel': 'Préstamo dado'})
+        return f"✅ Deuda guardada: {'le debo a' if d['dir'] == 'debo' else 'me debe'} {d['person']} {money(total)}."
+    return mutate(fn, 'nueva deuda')
+
+
+def t_pagar_deuda(a):
+    amount = r2(a['monto'])
+    if amount <= 0: raise ValueError('El monto debe ser mayor a 0')
+
+    def fn(doc):
+        left = lambda d: r2(d['total'] - sum(p['amount'] for p in d['payments']))
+        d = must([x for x in doc['debts'] if left(x) > 0], a['persona'], 'una deuda pendiente de', key='person')
+        pay = {'id': uid(), 'amount': amount, 'date': a.get('fecha') or today(), 'txId': None}
+        if a.get('mover', True):
+            debo = d['dir'] == 'debo'
+            acc = account(doc, a.get('cuenta') or ('deudas' if debo else None))
+            t = {'id': uid(), 'type': 'debt_out' if debo else 'debt_in', 'amount': amount, 'date': pay['date'], 'debtId': d['id'], 'kindLabel': 'Pago de deuda' if debo else 'Cobro de préstamo'}
+            t['from' if debo else 'to'] = acc['id']
+            doc['tx'].append(t)
+            pay['txId'] = t['id']
+        d['payments'].append(pay)
+        return f"✅ Pago de {money(amount)} ({d['person']}). Queda {money(max(0, left(d)))}."
+    return mutate(fn, 'pago de deuda')
+
+
+KINDS = {'categoria': 'categories', 'fuente': 'sources', 'regla': 'rules', 'gasto_fijo': 'fixedExp', 'cuenta': 'accounts', 'proyecto': 'projects', 'cliente': 'clients', 'deuda': 'debts'}
+USED = {'categoria': ('categoryId',), 'fuente': ('sourceId',), 'cuenta': ('from', 'to'), 'proyecto': ('projectId',), 'cliente': ('clientId',), 'gasto_fijo': (), 'regla': (), 'deuda': ()}
+
+
+def t_gestionar(a):
+    kind, action = a['tipo'], a['accion']
+    key, label = KINDS[kind], 'person' if kind == 'deuda' else 'name'
+
+    def fields(doc, it):
+        if a.get('nuevo_nombre'): it[label] = a['nuevo_nombre'].strip()
+        if kind == 'categoria' and a.get('grupo'): it['group'] = a['grupo']
+        if kind == 'fuente':
+            if a.get('tipo_fuente'): it['type'] = a['tipo_fuente']
+            if a.get('monto') is not None: it['amount'] = r2(a['monto'])
+        if kind == 'regla':
+            if a.get('porcentaje') is not None: it['pct'] = r2(a['porcentaje'])
+            if a.get('cuenta'): it['accountId'] = account(doc, a['cuenta'])['id']
+            if a.get('activo') is not None: it['on'] = bool(a['activo'])
+        if kind == 'gasto_fijo':
+            if a.get('monto') is not None: it['amount'] = r2(a['monto'])
+            if a.get('dia') is not None:
+                if not 1 <= int(a['dia']) <= 31: raise ValueError('El día va de 1 a 31')
+                it['day'] = int(a['dia'])
+            if a.get('categoria'): it['categoryId'] = must(doc['categories'], a['categoria'], 'la categoría')['id']
+        if kind == 'cuenta' and a.get('meta') is not None: it['goal'] = r2(a['meta'])
+        if kind == 'proyecto':
+            if a.get('monto') is not None: it['price'] = r2(a['monto'])
+            if a.get('cuenta'): it['accountId'] = account(doc, a['cuenta'])['id']
+            if a.get('activo') is not None: it['archived'] = not a['activo']
+        if kind == 'cliente':
+            if a.get('telefono') is not None: it['phone'] = a['telefono']
+            if a.get('nota') is not None: it['note'] = a['nota']
+        if kind == 'deuda':
+            if a.get('monto') is not None: it['total'] = r2(a['monto'])
+            if a.get('nota') is not None: it['concept'] = a['nota']
+
+    def fn(doc):
+        name = a['nombre'].strip()
+        if action == 'crear':
+            if kind in ('proyecto', 'deuda'): raise ValueError('Usa crear_proyecto o crear_deuda')
+            if any(words(x.get(label)) == words(name) for x in doc[key]): raise ValueError(f'Ya existe «{name}»')
+            if kind == 'cliente':
+                it = new_client(doc, name)
+            else:
+                base = {'categoria': {'group': 'necesario', 'icon': '🏷️'}, 'fuente': {'type': 'variable', 'amount': 0},
+                        'regla': {'pct': 0, 'accountId': 'principal', 'on': True}, 'gasto_fijo': {'amount': 0, 'categoryId': 'c-servicios', 'day': doc.get('cutDay', 5)},
+                        'cuenta': {'kind': 'meta', 'icon': '🎯', 'color': '#4d8dff', 'goal': 0}}[kind]
+                it = {'id': uid(), 'name': name, **base}
+                doc[key].append(it)
+            a2 = dict(a); a2.pop('nuevo_nombre', None)
+            fields(doc, it)
+            return f'✅ Creado ({kind}): {it[label]}'
+        it = must(doc[key], name, kind, key=label)
+        if action == 'editar':
+            fields(doc, it)
+            return f'✅ Actualizado ({kind}): {it[label]}'
+        if any(t.get(f) == it['id'] for t in doc['tx'] for f in USED[kind]):
+            raise ValueError(f'«{it[label]}» tiene movimientos, no se puede borrar')
+        if kind == 'cuenta':
+            if it.get('kind') == 'main': raise ValueError('La cuenta principal no se borra')
+            if any(p.get('accountId') == it['id'] for p in doc['projects']): raise ValueError('Un proyecto usa esa cuenta')
+            for r in doc['rules']:
+                if r.get('accountId') == it['id']: r['accountId'] = 'principal'
+        if kind == 'cliente':
+            for p in doc['projects']:
+                p['members'] = [m for m in p['members'] if m['clientId'] != it['id']]
+        if kind == 'deuda':
+            doc['tx'] = [t for t in doc['tx'] if t.get('debtId') != it['id']]
+        doc[key] = [x for x in doc[key] if x['id'] != it['id']]
+        return f'✅ Borrado ({kind}): {it[label]}'
+
+    if action == 'borrar' and not a.get('confirmar'):
+        doc, _ = load()
+        it = must(doc[key], a['nombre'], kind, key=label)
+        extra = ' (y sus movimientos de dinero)' if kind == 'deuda' else ''
+        return f'Se borraría ({kind}): {it[label]}{extra}. Pregunta a Kevin y repite con confirmar=true.'
+    return mutate(fn, f'{action} {kind}')
 
 
 S_ = lambda d: {'type': 'string', 'description': d}
@@ -431,15 +688,21 @@ N_ = lambda d: {'type': 'number', 'description': d}
 TOOLS = {
     'resumen_finanzas': (t_resumen, 'Resumen de NURVIA: saldos de cuentas y metas, mes actual (ingresos, págate primero, gastos), efectivo sin distribuir, gastos fijos, clientes que deben y deudas.', {}, []),
     'listar': (t_listar, 'Lista cuentas, categorías de gasto, fuentes de ingreso, clientes o proyectos existentes (útil antes de registrar).', {'que': {'type': 'string', 'enum': ['todo', 'cuentas', 'categorias', 'fuentes', 'clientes', 'proyectos']}}, []),
-    'registrar_gasto': (t_gasto, 'Registra un gasto. Ej: "gasté 5 en comida en efectivo".', {'monto': N_('Monto en dólares'), 'categoria': S_('Categoría (ej: Comida, Claude, Salidas). Si no existe se crea.'), 'grupo': {'type': 'string', 'enum': list(GROUPS), 'description': 'Grupo si la categoría es nueva'}, 'cuenta': S_('Cuenta de donde sale: banco/principal (por defecto), efectivo, o nombre de meta'), 'nota': S_('Nota opcional'), 'fecha': S_('AAAA-MM-DD, por defecto hoy')}, ['monto', 'categoria']),
-    'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
+    'registrar_gasto': (t_gasto, 'Registra un gasto. Ej: "gasté 5 en comida en efectivo".', {'monto': N_('Monto en dólares'), 'categoria': S_('Categoría (ej: Comida, Claude, Salidas). Si no existe se crea.'), 'grupo': {'type': 'string', 'enum': list(GROUPS), 'description': 'Grupo si la categoría es nueva'}, 'cuenta': S_('Cuenta de donde sale: banco/principal (por defecto), efectivo, o nombre de meta'), 'nota': S_('Nota opcional'), 'fecha': S_('AAAA-MM-DD, por defecto hoy'), 'crear': {'type': 'boolean', 'description': 'Solo si Kevin quiere una categoría nueva'}}, ['monto', 'categoria']),
+    'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'crear': {'type': 'boolean', 'description': 'Solo si es una persona o fuente nueva'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
     'mover_dinero': (t_mover, 'Mueve dinero entre cuentas o metas.', {'monto': N_('Monto'), 'desde': S_('Cuenta origen'), 'hacia': S_('Cuenta destino'), 'nota': S_('Nota')}, ['monto', 'desde', 'hacia']),
     'plan_distribucion': (t_plan, 'Muestra cuánto mover a cada meta (Págate primero) de los ingresos pendientes, respetando el mínimo de $1 del banco. No cambia nada.', {}, []),
     'confirmar_distribucion': (t_confirmar, 'Marca como hecha la distribución después de que Kevin la hizo en su banco. Montos < $1 se acumulan.', {'omitir': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Nombres de reglas que NO movió'}}, []),
     'marcar_trabajo': (t_trabajo, 'Marca el trabajo de un cliente en un proyecto como hecho o pendiente.', {'cliente': S_('Cliente'), 'proyecto': S_('Proyecto (si tiene varios)'), 'hecho': {'type': 'boolean', 'description': 'true = hecho'}}, ['cliente']),
     'agregar_cliente_a_proyecto': (t_agregar_cliente, 'Agrega un cliente (nuevo o guardado) a un proyecto.', {'cliente': S_('Nombre'), 'proyecto': S_('Proyecto'), 'precio': N_('Precio (opcional)'), 'telefono': S_('Teléfono (opcional)')}, ['cliente', 'proyecto']),
     'crear_proyecto': (t_proyecto, 'Crea un proyecto (ej: curso). Por defecto con cuenta propia.', {'nombre': S_('Nombre'), 'precio': N_('Precio por cliente'), 'cuenta': S_('Cuenta donde entra el dinero (opcional)')}, ['nombre']),
-    'movimientos_recientes': (t_movimientos, 'Últimos movimientos registrados.', {'cantidad': N_('Cuántos (por defecto 10)')}, []),
+    'movimientos_recientes': (t_movimientos, 'Últimos movimientos registrados, con su id.', {'cantidad': N_('Cuántos (por defecto 10)')}, []),
+    'borrar_movimiento': (t_borrar_mov, 'Borra un movimiento por id. Sin confirmar=true solo muestra qué se borraría.', {'id': S_('id del movimiento'), 'confirmar': {'type': 'boolean'}}, ['id']),
+    'corregir_movimiento': (t_corregir_mov, 'Corrige monto, fecha, nota, categoría o cuenta de un movimiento. Sin confirmar=true solo muestra el cambio.', {'id': S_('id del movimiento'), 'monto': N_('Monto'), 'fecha': S_('AAAA-MM-DD'), 'nota': S_('Nota'), 'categoria': S_('Categoría'), 'cuenta': S_('Cuenta'), 'confirmar': {'type': 'boolean'}}, ['id']),
+    'ajustar_saldo': (t_ajustar, 'Pone el saldo real de una cuenta.', {'cuenta': S_('Cuenta'), 'saldo_real': N_('Saldo que hay de verdad'), 'nota': S_('Nota')}, ['cuenta', 'saldo_real']),
+    'crear_deuda': (t_crear_deuda, 'Anota una deuda o préstamo.', {'persona': S_('Quién'), 'monto': N_('Total'), 'direccion': {'type': 'string', 'enum': ['debo', 'medeben']}, 'concepto': S_('Concepto'), 'cuotas': N_('Número de cuotas'), 'frecuencia': {'type': 'string', 'enum': ['semanal', 'quincenal', 'mensual']}, 'primer_pago': S_('AAAA-MM-DD'), 'cuenta': S_('Solo si el dinero entró o salió de una cuenta'), 'fecha': S_('AAAA-MM-DD')}, ['persona', 'monto', 'direccion']),
+    'pagar_deuda': (t_pagar_deuda, 'Registra un pago de una deuda pendiente.', {'persona': S_('Persona'), 'monto': N_('Monto'), 'cuenta': S_('Cuenta (por defecto: fondo para deudas si debo, banco si me deben)'), 'mover': {'type': 'boolean', 'description': 'false = no mover dinero'}, 'fecha': S_('AAAA-MM-DD')}, ['persona', 'monto']),
+    'gestionar': (t_gestionar, 'Crear, editar o borrar categorías, fuentes (ingresos fijos = tipo_fuente fijo), reglas, gastos fijos, cuentas/metas, proyectos, clientes y deudas. Borrar necesita confirmar=true.', {'tipo': {'type': 'string', 'enum': list(KINDS)}, 'accion': {'type': 'string', 'enum': ['crear', 'editar', 'borrar']}, 'nombre': S_('Nombre actual (o el nuevo al crear)'), 'nuevo_nombre': S_('Para renombrar'), 'monto': N_('Monto, precio o total'), 'grupo': {'type': 'string', 'enum': list(GROUPS)}, 'tipo_fuente': {'type': 'string', 'enum': ['fijo', 'variable', 'negocio', 'regalo']}, 'porcentaje': N_('Para reglas'), 'cuenta': S_('Cuenta destino'), 'categoria': S_('Categoría del gasto fijo'), 'dia': N_('Día de cobro del gasto fijo'), 'meta': N_('Meta a juntar'), 'activo': {'type': 'boolean'}, 'telefono': S_('Teléfono'), 'nota': S_('Nota o concepto'), 'confirmar': {'type': 'boolean'}}, ['tipo', 'accion', 'nombre']),
 }
 
 
