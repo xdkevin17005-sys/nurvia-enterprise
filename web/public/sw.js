@@ -1,4 +1,4 @@
-const CACHE = 'nurvia-r1';
+const CACHE = 'nurvia-r2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 const LIBS = ['https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
