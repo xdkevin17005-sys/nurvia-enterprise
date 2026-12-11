@@ -98,6 +98,8 @@ export function migrate() {
   for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp']) S[k] = S[k] || [];
   if (!S.cutDay) S.cutDay = 5;
   if (!S.carry) S.carry = {};
+  if (!S.prio) S.prio = {};
+  if (!S.prioLog) S.prioLog = {};
   if (!S.accounts.some(a => a.kind === 'external')) S.accounts.push({ id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 });
 }
 migrate();
@@ -144,7 +146,10 @@ export function monthSummary(ym) {
   const incomeA = r2(inc.reduce((a, t) => a + t.amount, 0));
   const byType = {};
   for (const t of inc) { const ty = t.projectId ? 'proyecto' : (src(t.sourceId)?.type || 'variable'); byType[ty] = r2((byType[ty] || 0) + t.amount); }
-  const byRule = S.rules.map(r => ({ ...r, amount: r2(txs.filter(t => t.type === 'transfer' && t.ruleId === r.id).reduce((a, t) => a + t.amount, 0)) }));
+  const pr = Object.fromEntries(personalRules(ym).map(r => [r.id, r]));
+  const pIds = [...new Set([...Object.keys(pr), ...txs.filter(t => t.type === 'transfer' && String(t.ruleId || '').startsWith('p-')).map(t => t.ruleId)])];
+  const byRule = [...S.rules, ...pIds.map(id => pr[id] || { id, name: accName(id.slice(2)), pct: 0, accountId: id.slice(2), personal: true })]
+    .map(r => ({ ...r, amount: r2(txs.filter(t => t.type === 'transfer' && t.ruleId === r.id).reduce((a, t) => a + t.amount, 0)) }));
   const dist = r2(byRule.reduce((a, r) => a + r.amount, 0));
   const neto = r2(incomeA - dist);
   const exps = txs.filter(t => t.type === 'expense');
@@ -186,6 +191,23 @@ export function debtStats(d) {
   } else if (d.due && left > 0) { next = d.due; overdue = d.due < todayISO(); }
   return { paid, left, cuota, next, overdue, schedule, done: left <= 0.004 };
 }
+/* ---- cobros: mensaje para recordar y avisos ---- */
+export const GENERIC_REMINDER = 'Hola, espero que estés bien. Te escribo para recordarte, de manera cordial, que tenemos un pago pendiente. ¿Me podrías indicar en qué fecha podrás realizarlo? Quedo atento. Muchas gracias.';
+export function reminderText(d) {
+  const st = debtStats(d); const first = String(d.person || '').trim().split(/\s+/)[0];
+  const concept = d.concept ? `, correspondiente a ${d.concept.charAt(0).toLowerCase() + d.concept.slice(1)}` : '';
+  const promise = !d.due ? ' ¿Me podrías indicar en qué fecha podrás realizarlo?'
+    : d.due < todayISO() ? ` Habíamos acordado el ${fmtDate(d.due)} como fecha de pago. ¿Me podrías confirmar cuándo podrás realizarlo?`
+    : ` Habíamos acordado el ${fmtDate(d.due)} como fecha de pago; te lo comento solo como recordatorio.`;
+  return `Hola ${first}, espero que estés bien. Te escribo para recordarte, de manera cordial, el pago pendiente de ${money(st.left)}${concept}.${promise} Quedo atento. Muchas gracias.`;
+}
+export const addDays = (iso, n) => { const d = parseDate(iso); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/** deudas a tu favor que toca cobrar: si tiene recordatorio, cuando llega su día; si no, cuando la fecha prometida está a 2 días o ya pasó */
+export function dueCollections() {
+  const t = todayISO(), soon = addDays(t, 2);
+  return S.debts.filter(d => d.dir === 'medeben').map(d => ({ d, st: debtStats(d) })).filter(({ d, st }) => !st.done && (d.remind ? d.remind <= t : !!st.next && st.next <= soon))
+    .sort((a, b) => String(a.st.next || a.d.remind).localeCompare(String(b.st.next || b.d.remind)));
+}
 export function memberRows(p) {
   return p.members.map(m => {
     const c = client(m.clientId); if (!c) return null;
@@ -203,11 +225,45 @@ export function addIncome({ amount, sourceId, projectId, clientId, to, date, not
 export const pendingCash = accId => S.tx.filter(t => t.type === 'income' && t.pendingDist && (!accId || t.to === accId));
 export const MIN_META = 1; // tu banco: mínimo $1 para meter o sacar de una meta
 export const activeRules = () => S.rules.filter(r => r.on !== false && r.pct > 0 && acc(r.accountId));
+/* ---- metas personales: reparten lo que dejan las reglas fijas, con una prioridad que rota cada mes ---- */
+export const PRIO_SHARE = 0.5; // la prioridad se lleva la mitad del porcentaje personal; el resto se reparte igual
+/** metas sin regla fija (Diezmo, Ahorro estabilidad e Inversión quedan igual) */
+export const personalMetas = () => { const fixed = new Set(S.rules.map(r => r.accountId)); return S.accounts.filter(a => a.kind === 'meta' && !fixed.has(a.id)); };
+export const personalPct = () => r2(Math.max(0, 100 - activeRules().reduce((a, r) => a + Number(r.pct || 0), 0)));
+const atGoal = (a, b) => a.goal > 0 && b[a.id] >= a.goal;
+/** último periodo (AAAA-MM) en que la meta fue prioridad, antes de `before` */
+const lastPrio = (id, before) => Object.entries(S.prioLog || {}).filter(([ym, v]) => v === id && ym < before).map(([ym]) => ym).sort().pop() || '';
+/** prioridad automática: la que lleva más tiempo sin serlo; si empatan, la que va más atrás respecto a su meta */
+export function autoPriority(ym = ymOf(todayISO())) {
+  const b = balances(); const all = personalMetas(); if (!all.length) return null;
+  const open = all.filter(a => !atGoal(a, b)); const pool = open.length ? open : all;
+  const prog = a => a.goal > 0 ? b[a.id] / a.goal : b[a.id] / 1000;
+  return [...pool].sort((x, y) => lastPrio(x.id, ym).localeCompare(lastPrio(y.id, ym)) || prog(x) - prog(y))[0].id;
+}
+/** prioridad del periodo: la que elegiste a mano, la que ya se usó este mes o la automática */
+export function priorityFor(ym = ymOf(todayISO())) {
+  const ids = new Set(personalMetas().map(a => a.id));
+  if (S.prio?.[ym] && ids.has(S.prio[ym])) return { id: S.prio[ym], manual: true };
+  if (S.prioLog?.[ym] && ids.has(S.prioLog[ym])) return { id: S.prioLog[ym], manual: false };
+  return { id: autoPriority(ym), manual: false };
+}
+export function setPriority(id, ym = ymOf(todayISO())) { S.prio = S.prio || {}; if (id) S.prio[ym] = id; else delete S.prio[ym]; save(); }
+/** reglas «virtuales» de las metas personales para este periodo */
+export function personalRules(ym = ymOf(todayISO())) {
+  const metas = personalMetas(); const pct = personalPct(); if (!metas.length || pct <= 0) return [];
+  const pid = priorityFor(ym).id; const n = metas.length;
+  return metas.map(a => {
+    const w = n === 1 ? 1 : a.id === pid ? PRIO_SHARE : (1 - PRIO_SHARE) / (n - 1);
+    return { id: 'p-' + a.id, name: a.name, pct: r2(pct * w), accountId: a.id, on: true, personal: true, prio: a.id === pid };
+  });
+}
+export const distRules = () => [...activeRules(), ...personalRules()];
+
 export function distPlan() {
   const pend = pendingCash().filter(t => acc(t.to));
   const byAcc = {}; for (const t of pend) (byAcc[t.to] = byAcc[t.to] || []).push(t);
   const ids = Object.keys(byAcc); const mainId = ids.find(id => acc(id).kind === 'main') || ids[0];
-  const rules = activeRules(); const carry = S.carry || {};
+  const rules = distRules(); const carry = S.carry || {};
   const groups = ids.map(accId => {
     const base = r2(byAcc[accId].reduce((a, t) => a + t.amount, 0));
     const rows = rules.map(r => { const c = accId === mainId ? r2(carry[r.id] || 0) : 0; const raw = r2(base * r.pct / 100 + c); return { r, raw, carryIn: c, big: raw >= MIN_META }; });
@@ -231,6 +287,8 @@ export function confirmDist(sel) {
   for (const m of moves) S.tx.push({ id: uid(), type: 'transfer', amount: m.a, from: m.from, to: m.r.accountId, date, ruleId: m.r.id, batch, note: m.r.name });
   P.pend.forEach(t => { t.pendingDist = false; });
   S.carry = carry;
+  const pr = personalRules().find(r => r.prio);
+  if (pr && moves.some(m => m.r.personal)) { S.prioLog = S.prioLog || {}; S.prioLog[ymOf(date)] = pr.accountId; }
   save();
   return { total: r2(moves.reduce((a, m) => a + m.a, 0)) };
 }

@@ -252,7 +252,8 @@ def t_resumen(a):
     for d in doc['debts']:
         left = r2(d['total'] - sum(p['amount'] for p in d['payments']))
         if left > 0:
-            ds.append(f"- {'Le debo a' if d['dir'] == 'debo' else 'Me debe'} {d['person']}: {money(left)}")
+            extra = (f" · prometió {d['due']}" if d.get('due') and d['dir'] == 'medeben' else f" · pagar el {d['due']}" if d.get('due') else '') + (f" · recordar {d['remind']}" if d.get('remind') else '')
+            ds.append(f"- {'Le debo a' if d['dir'] == 'debo' else 'Me debe'} {d['person']}: {money(left)}{' (' + d['concept'] + ')' if d.get('concept') else ''}{extra}")
     if ds:
         lines += ['\n## Deudas'] + ds
     return '\n'.join(lines)
@@ -373,6 +374,42 @@ def t_mover(a):
 MIN_META = 1.0
 
 
+PRIO_SHARE = 0.5
+
+
+def personal_metas(doc):
+    fixed = {r.get('accountId') for r in doc['rules']}
+    return [a for a in doc['accounts'] if a.get('kind') == 'meta' and a['id'] not in fixed]
+
+
+def priority_for(doc, ym):
+    """Igual que la app: la elegida a mano, la ya usada este periodo, o la que lleva más tiempo sin ser prioridad."""
+    metas = personal_metas(doc)
+    if not metas: return None, False
+    ids = {a['id'] for a in metas}
+    prio, log = doc.get('prio') or {}, doc.get('prioLog') or {}
+    if prio.get(ym) in ids: return prio[ym], True
+    if log.get(ym) in ids: return log[ym], False
+    b = balances(doc)
+    open_ = [a for a in metas if not (float(a.get('goal') or 0) > 0 and b[a['id']] >= float(a['goal']))] or metas
+    last = lambda i: max([k for k, v in log.items() if v == i and k < ym], default='')
+    prog = lambda a: b[a['id']] / float(a['goal']) if float(a.get('goal') or 0) > 0 else b[a['id']] / 1000
+    return sorted(open_, key=lambda a: (last(a['id']), prog(a)))[0]['id'], False
+
+
+def personal_rules(doc, ym):
+    metas = personal_metas(doc)
+    pct = r2(max(0, 100 - sum(float(r['pct']) for r in active_rules(doc))))
+    if not metas or pct <= 0: return []
+    pid, _ = priority_for(doc, ym)
+    n = len(metas)
+    out = []
+    for a in metas:
+        w = 1 if n == 1 else (PRIO_SHARE if a['id'] == pid else (1 - PRIO_SHARE) / (n - 1))
+        out.append({'id': 'p-' + a['id'], 'name': a['name'], 'pct': r2(pct * w), 'accountId': a['id'], 'personal': True, 'prio': a['id'] == pid})
+    return out
+
+
 def dist_plan(doc):
     pend = [t for t in doc['tx'] if t['type'] == 'income' and t.get('pendingDist')]
     accs = {x['id']: x for x in doc['accounts']}
@@ -387,7 +424,7 @@ def dist_plan(doc):
     for acc_id in ids:
         base = r2(sum(t['amount'] for t in by[acc_id]))
         rows = []
-        for r in active_rules(doc):
+        for r in active_rules(doc) + personal_rules(doc, period(today(), doc.get('cutDay', 5))):
             c = r2(carry.get(r['id'], 0)) if acc_id == main else 0
             raw = r2(base * float(r['pct']) / 100 + c)
             rows.append({'r': r, 'raw': raw, 'big': raw >= MIN_META})
@@ -396,6 +433,17 @@ def dist_plan(doc):
 
 
 def t_plan(a):
+    if a.get('prioridad'):
+        def setp(doc):
+            ym = period(today(), doc.get('cutDay', 5))
+            doc.setdefault('prio', {})
+            if norm(a['prioridad']) in ('auto', 'automatica'):
+                doc['prio'].pop(ym, None)
+                return 'automática'
+            m = must(personal_metas(doc), a['prioridad'], 'la meta personal')
+            doc['prio'][ym] = m['id']
+            return m['name']
+        mutate(setp, 'prioridad de metas')
     doc, _ = load()
     pend, groups, accs = dist_plan(doc)
     if not pend: return 'No hay ingresos pendientes de distribuir.'
@@ -404,7 +452,10 @@ def t_plan(a):
         out.append(f"\nDesde {g['acc']['name']} ({money(g['base'])}):")
         for x in g['rows']:
             dest = accs[x['r']['accountId']]['name']
-            out.append(f"- {x['r']['name']} {x['r']['pct']}% → {dest}: {money(x['raw'])}" + ('' if x['big'] else ' (menos de $1, se acumula)'))
+            out.append(f"- {x['r']['name']} {x['r']['pct']}% → {dest}: {money(x['raw'])}" + (' ★ prioridad' if x['r'].get('prio') else '') + ('' if x['big'] else ' (menos de $1, se acumula)'))
+    pid, manual = priority_for(doc, period(today(), doc.get('cutDay', 5)))
+    if pid:
+        out.append(f"\nPrioridad de este mes: {accs[pid]['name']} ({'elegida por Kevin' if manual else 'automática, rota cada mes'}). Para cambiarla, plan_distribucion con prioridad.")
     out.append('\nCuando Kevin confirme que lo hizo en el banco, usa confirmar_distribucion.')
     return '\n'.join(out)
 
@@ -424,12 +475,16 @@ def t_confirmar(a):
                     continue
                 if norm(r['name']) in skip:
                     continue
-                doc['tx'].append({'id': uid(), 'type': 'transfer', 'amount': x['raw'], 'from': g['acc']['id'], 'to': r['accountId'], 'date': d, 'ruleId': r['id'], 'note': r['name']})
+                doc['tx'].append({'id': uid(), 'type': 'transfer', 'amount': x['raw'], 'from': g['acc']['id'], 'to': r['accountId'], 'date': d, 'ruleId': r['id'], 'batch': 'mcp', 'note': r['name']})
                 moved += x['raw']
                 lines.append(f"{r['name']} {money(x['raw'])}")
         for t in pend:
             t['pendingDist'] = False
         doc['carry'] = carry
+        ym = period(d, doc.get('cutDay', 5))
+        pid, _ = priority_for(doc, ym)
+        if pid and any(x['r'].get('personal') and x['big'] and norm(x['r']['name']) not in skip for g in groups for x in g['rows']):
+            doc.setdefault('prioLog', {})[ym] = pid
         return f'✅ Distribución confirmada ({money(r2(moved))}): ' + '; '.join(lines)
     return mutate(fn, 'confirmar distribución')
 
@@ -573,6 +628,8 @@ def t_crear_deuda(a):
         date, cu = a.get('fecha') or today(), int(a.get('cuotas') or 0)
         d = {'id': uid(), 'dir': a['direccion'], 'person': a['persona'].strip(), 'concept': a.get('concepto', ''), 'total': total, 'date': date, 'payments': [],
              'plan': {'cuotas': cu, 'freq': a.get('frecuencia', 'mensual'), 'start': a.get('primer_pago') or date} if cu > 0 else None}
+        for k, f in (('fecha_promesa', 'due'), ('recordar', 'remind'), ('telefono', 'phone')):
+            if a.get(k): d[f] = a[k]
         doc['debts'].append(d)
         if a.get('cuenta'):
             acc = account(doc, a['cuenta'])
@@ -639,6 +696,10 @@ def t_gestionar(a):
         if kind == 'deuda':
             if a.get('monto') is not None: it['total'] = r2(a['monto'])
             if a.get('nota') is not None: it['concept'] = a['nota']
+            for k, f in (('fecha_promesa', 'due'), ('recordar', 'remind'), ('telefono', 'phone')):
+                if a.get(k) is not None:
+                    if a[k]: it[f] = a[k]
+                    else: it.pop(f, None)
 
     def fn(doc):
         name = a['nombre'].strip()
@@ -691,7 +752,7 @@ TOOLS = {
     'registrar_gasto': (t_gasto, 'Registra un gasto. Ej: "gasté 5 en comida en efectivo".', {'monto': N_('Monto en dólares'), 'categoria': S_('Categoría (ej: Comida, Claude, Salidas). Si no existe se crea.'), 'grupo': {'type': 'string', 'enum': list(GROUPS), 'description': 'Grupo si la categoría es nueva'}, 'cuenta': S_('Cuenta de donde sale: banco/principal (por defecto), efectivo, o nombre de meta'), 'nota': S_('Nota opcional'), 'fecha': S_('AAAA-MM-DD, por defecto hoy'), 'crear': {'type': 'boolean', 'description': 'Solo si Kevin quiere una categoría nueva'}}, ['monto', 'categoria']),
     'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'crear': {'type': 'boolean', 'description': 'Solo si es una persona o fuente nueva'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
     'mover_dinero': (t_mover, 'Mueve dinero entre cuentas o metas.', {'monto': N_('Monto'), 'desde': S_('Cuenta origen'), 'hacia': S_('Cuenta destino'), 'nota': S_('Nota')}, ['monto', 'desde', 'hacia']),
-    'plan_distribucion': (t_plan, 'Muestra cuánto mover a cada meta (Págate primero) de los ingresos pendientes, respetando el mínimo de $1 del banco. No cambia nada.', {}, []),
+    'plan_distribucion': (t_plan, 'Muestra cuánto mover a cada meta (Págate primero): reglas fijas y metas personales con la prioridad del mes. Solo cambia algo si pasas prioridad.', {'prioridad': S_('Meta personal prioritaria este mes, o "auto" para que rote sola')}, []),
     'confirmar_distribucion': (t_confirmar, 'Marca como hecha la distribución después de que Kevin la hizo en su banco. Montos < $1 se acumulan.', {'omitir': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Nombres de reglas que NO movió'}}, []),
     'marcar_trabajo': (t_trabajo, 'Marca el trabajo de un cliente en un proyecto como hecho o pendiente.', {'cliente': S_('Cliente'), 'proyecto': S_('Proyecto (si tiene varios)'), 'hecho': {'type': 'boolean', 'description': 'true = hecho'}}, ['cliente']),
     'agregar_cliente_a_proyecto': (t_agregar_cliente, 'Agrega un cliente (nuevo o guardado) a un proyecto.', {'cliente': S_('Nombre'), 'proyecto': S_('Proyecto'), 'precio': N_('Precio (opcional)'), 'telefono': S_('Teléfono (opcional)')}, ['cliente', 'proyecto']),
@@ -700,9 +761,9 @@ TOOLS = {
     'borrar_movimiento': (t_borrar_mov, 'Borra un movimiento por id. Sin confirmar=true solo muestra qué se borraría.', {'id': S_('id del movimiento'), 'confirmar': {'type': 'boolean'}}, ['id']),
     'corregir_movimiento': (t_corregir_mov, 'Corrige monto, fecha, nota, categoría o cuenta de un movimiento. Sin confirmar=true solo muestra el cambio.', {'id': S_('id del movimiento'), 'monto': N_('Monto'), 'fecha': S_('AAAA-MM-DD'), 'nota': S_('Nota'), 'categoria': S_('Categoría'), 'cuenta': S_('Cuenta'), 'confirmar': {'type': 'boolean'}}, ['id']),
     'ajustar_saldo': (t_ajustar, 'Pone el saldo real de una cuenta.', {'cuenta': S_('Cuenta'), 'saldo_real': N_('Saldo que hay de verdad'), 'nota': S_('Nota')}, ['cuenta', 'saldo_real']),
-    'crear_deuda': (t_crear_deuda, 'Anota una deuda o préstamo.', {'persona': S_('Quién'), 'monto': N_('Total'), 'direccion': {'type': 'string', 'enum': ['debo', 'medeben']}, 'concepto': S_('Concepto'), 'cuotas': N_('Número de cuotas'), 'frecuencia': {'type': 'string', 'enum': ['semanal', 'quincenal', 'mensual']}, 'primer_pago': S_('AAAA-MM-DD'), 'cuenta': S_('Solo si el dinero entró o salió de una cuenta'), 'fecha': S_('AAAA-MM-DD')}, ['persona', 'monto', 'direccion']),
+    'crear_deuda': (t_crear_deuda, 'Anota una deuda o préstamo.', {'persona': S_('Quién'), 'monto': N_('Total'), 'direccion': {'type': 'string', 'enum': ['debo', 'medeben']}, 'concepto': S_('Concepto'), 'cuotas': N_('Número de cuotas'), 'frecuencia': {'type': 'string', 'enum': ['semanal', 'quincenal', 'mensual']}, 'primer_pago': S_('AAAA-MM-DD'), 'cuenta': S_('Solo si el dinero entró o salió de una cuenta'), 'fecha': S_('AAAA-MM-DD'), 'fecha_promesa': S_('AAAA-MM-DD: cuándo dijo que pagaría (o cuándo debo pagar)'), 'recordar': S_('AAAA-MM-DD: cuándo recordarle a Kevin que cobre'), 'telefono': S_('WhatsApp de la persona')}, ['persona', 'monto', 'direccion']),
     'pagar_deuda': (t_pagar_deuda, 'Registra un pago de una deuda pendiente.', {'persona': S_('Persona'), 'monto': N_('Monto'), 'cuenta': S_('Cuenta (por defecto: fondo para deudas si debo, banco si me deben)'), 'mover': {'type': 'boolean', 'description': 'false = no mover dinero'}, 'fecha': S_('AAAA-MM-DD')}, ['persona', 'monto']),
-    'gestionar': (t_gestionar, 'Crear, editar o borrar categorías, fuentes (ingresos fijos = tipo_fuente fijo), reglas, gastos fijos, cuentas/metas, proyectos, clientes y deudas. Borrar necesita confirmar=true.', {'tipo': {'type': 'string', 'enum': list(KINDS)}, 'accion': {'type': 'string', 'enum': ['crear', 'editar', 'borrar']}, 'nombre': S_('Nombre actual (o el nuevo al crear)'), 'nuevo_nombre': S_('Para renombrar'), 'monto': N_('Monto, precio o total'), 'grupo': {'type': 'string', 'enum': list(GROUPS)}, 'tipo_fuente': {'type': 'string', 'enum': ['fijo', 'variable', 'negocio', 'regalo']}, 'porcentaje': N_('Para reglas'), 'cuenta': S_('Cuenta destino'), 'categoria': S_('Categoría del gasto fijo'), 'dia': N_('Día de cobro del gasto fijo'), 'meta': N_('Meta a juntar'), 'activo': {'type': 'boolean'}, 'telefono': S_('Teléfono'), 'nota': S_('Nota o concepto'), 'confirmar': {'type': 'boolean'}}, ['tipo', 'accion', 'nombre']),
+    'gestionar': (t_gestionar, 'Crear, editar o borrar categorías, fuentes (ingresos fijos = tipo_fuente fijo), reglas, gastos fijos, cuentas/metas, proyectos, clientes y deudas. Borrar necesita confirmar=true.', {'tipo': {'type': 'string', 'enum': list(KINDS)}, 'accion': {'type': 'string', 'enum': ['crear', 'editar', 'borrar']}, 'nombre': S_('Nombre actual (o el nuevo al crear)'), 'nuevo_nombre': S_('Para renombrar'), 'monto': N_('Monto, precio o total'), 'grupo': {'type': 'string', 'enum': list(GROUPS)}, 'tipo_fuente': {'type': 'string', 'enum': ['fijo', 'variable', 'negocio', 'regalo']}, 'porcentaje': N_('Para reglas'), 'cuenta': S_('Cuenta destino'), 'categoria': S_('Categoría del gasto fijo'), 'dia': N_('Día de cobro del gasto fijo'), 'meta': N_('Meta a juntar'), 'activo': {'type': 'boolean'}, 'telefono': S_('Teléfono'), 'nota': S_('Nota o concepto'), 'fecha_promesa': S_('Deuda: AAAA-MM-DD en que dijo que pagaría ("" para quitar)'), 'recordar': S_('Deuda: AAAA-MM-DD para recordar cobrar ("" para quitar)'), 'confirmar': {'type': 'boolean'}}, ['tipo', 'accion', 'nombre']),
 }
 
 

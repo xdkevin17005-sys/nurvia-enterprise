@@ -1,7 +1,7 @@
 import { Plus, ArrowLeftRight, ArrowLeft, MessageCircle, Ellipsis, CircleCheck, Hourglass } from 'lucide-react';
 import { useState } from 'react';
 import {
-  S, r2, money, balances, totalOwn, KIND_NAMES, projectStats, clientPending, debtStats, colorFor, initials, fmtDate, periodReport,
+  S, r2, money, balances, totalOwn, KIND_NAMES, GENERIC_REMINDER, projectStats, clientPending, debtStats, colorFor, initials, fmtDate, periodReport,
   ymOf, todayISO, monthLabel, periodRange, sortTx, fmtDay, accName, project, memberRows, waLink, norm, save, uid, num,
 } from '@/core/core.js';
 import { useData, useUI, ui, go, openSheet, toast } from '@/lib/app-state.js';
@@ -9,7 +9,7 @@ import { Ico } from '@/lib/icons.jsx';
 import { TxRow, Empty, MonthNav, Seg, Bar, BlurFade, MoneyTicker } from '@/components/kit.jsx';
 import SpotlightCard from '@/components/SpotlightCard.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
-import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit } from '@/sheets/forms.jsx';
+import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit, ReminderCard } from '@/sheets/forms.jsx';
 
 const spot = { '--spotlight-card-surface': 'rgba(255,255,255,.035)', '--spotlight-card-border': 'rgba(238,241,247,.08)', '--spotlight-card-shadow': 'none' };
 const Avatar = ({ name, size }) => <div className="avatar" style={{ background: colorFor(name), ...(size ? { width: size, height: size, fontSize: size * 0.38, borderRadius: size / 3 } : {}) }}>{initials(name)}</div>;
@@ -204,6 +204,7 @@ export function Deudas() {
         <div className={'num ' + (tab === 'debo' ? 'neg' : 'pos')} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}><MoneyTicker value={r2(totalLeft + projTotal)} id={'debt-' + tab} /></div>
         {projTotal > 0 && <div className="muted small">{money(totalLeft)} en préstamos · {money(projTotal)} pendiente de proyectos</div>}
       </div>
+      {tab === 'medeben' && <div style={{ marginBottom: 14 }}><ReminderCard generic={GENERIC_REMINDER} /></div>}
       {list.length ? <div className="cards">{list.map(({ d, st }, i) => (
         <BlurFade key={d.id} delay={0.03 * i}>
           <div className="card tap" style={st.done ? { opacity: 0.6 } : undefined} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>
@@ -213,6 +214,8 @@ export function Deudas() {
             </div>
             <div className="row between" style={{ margin: '16px 0 8px' }}><span className="num" style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(st.left)}</span><span className="muted small">de {money(d.total)}</span></div>
             <Bar pct={d.total ? st.paid / d.total * 100 : 0} color={tab === 'debo' ? 'var(--neg)' : 'var(--accent)'} />
+            {!st.done && !d.plan && d.due && <div className={'small ' + (st.overdue ? 'neg' : 'muted')} style={{ marginTop: 10 }}>{tab === 'debo' ? 'Quedaste en pagar' : 'Dijo que pagaría'} el {fmtDate(d.due)}{st.overdue ? ' · ya pasó' : ''}</div>}
+            {!st.done && d.remind && <div className="muted small" style={{ marginTop: 4 }}>Recordatorio: {fmtDate(d.remind)}</div>}
             {st.cuota > 0 && !st.done && <div className="muted small" style={{ marginTop: 10 }}>Cuota {d.plan.freq}: <b className="num">{money(st.cuota)}</b> · {st.schedule.filter(s => s.done).length} de {d.plan.cuotas} pagadas</div>}
           </div>
         </BlurFade>

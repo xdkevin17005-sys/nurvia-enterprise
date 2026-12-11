@@ -1,9 +1,10 @@
 /* Hojas de detalle y formularios. */
 import { useState } from 'react';
-import { Check, Trash2, ArrowLeftRight, MessageCircle, Phone, ChevronRight, CircleCheck, Clock, TriangleAlert } from 'lucide-react';
+import { Check, Copy, Trash2, ArrowLeftRight, MessageCircle, Phone, ChevronRight, CircleCheck, Clock, TriangleAlert } from 'lucide-react';
 import {
   S, uid, num, r2, money, todayISO, fmtDay, fmtDate, acc, accName, project, client, debt, balances, pendingCash, distPlan, confirmDist,
   activeRules, addIncome, deleteTx, clientPending, memberPaid, debtStats, colorFor, initials, sortTx, waLink, PALETTE, save, MIN_META,
+  personalMetas, personalPct, priorityFor, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE,
 } from '@/core/core.js';
 import { openSheet, closeSheet, toast, go, useData } from '@/lib/app-state.js';
 import { Ico, ACCOUNT_ICONS } from '@/lib/icons.jsx';
@@ -30,6 +31,29 @@ export function TxDetail({ id }) {
   </>;
 }
 
+/* ---------- prioridad de las metas personales ---------- */
+export function PriorityPicker({ onChange }) {
+  useData();
+  const metas = personalMetas(); const pct = personalPct();
+  if (metas.length < 2 || pct <= 0) return null;
+  const { id: cur, manual } = priorityFor(); const auto = autoPriority();
+  const pick = id => { setPriority(id); onChange?.(); };
+  const other = r2(pct * (1 - PRIO_SHARE) / (metas.length - 1));
+  return (
+    <div className="card" style={{ marginBottom: 12, padding: 16 }}>
+      <h3><Ico e="🎯" size={17} />Prioridad de este mes</h3>
+      <p className="muted small" style={{ margin: '-4px 0 10px' }}>
+        Tus metas personales se reparten el {pct}% que dejan las reglas fijas. La prioridad lleva {r2(pct * PRIO_SHARE)}% y las demás {other}% cada una.
+        {manual ? ' La elegiste tú.' : ' Va rotando sola: este mes toca la que lleva más tiempo sin ser prioridad.'}
+      </p>
+      <div className="chips">
+        <button className={'chip ' + (!manual ? 'sel' : '')} onClick={() => pick(null)}>Automática · {accName(auto)}</button>
+        {metas.map(a => <button key={a.id} className={'chip ' + (manual && cur === a.id ? 'sel' : '')} onClick={() => pick(a.id)}><Ico e={a.icon} size={14} />{a.name}</button>)}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- págate primero: plan manual ---------- */
 export function DistPlan() {
   useData();
@@ -47,6 +71,7 @@ export function DistPlan() {
     <SheetHead><Ico e="🎯" />Págate primero</SheetHead>
     <p className="muted" style={{ marginTop: -6 }}>Tienes <b className="num">{money(P.total)}</b> de {P.pend.length} {P.pend.length === 1 ? 'ingreso' : 'ingresos'} por distribuir.</p>
     <ol className="muted small" style={{ paddingLeft: 18, margin: '0 0 16px' }}><li>Entra a tu banco y mueve estos montos a cada meta, mínimo {money(MIN_META)}.</li><li>Vuelve y toca Ya lo hice. Puedes ajustar un monto o desmarcar lo que no moviste.</li></ol>
+    <PriorityPicker onChange={() => setSel({})} />
     {P.groups.map(g => {
       const a = acc(g.accId);
       return (
@@ -56,7 +81,7 @@ export function DistPlan() {
           {g.rows.map(x => x.big ? (
             <label className="toggle-row" key={x.r.id}>
               <input type="checkbox" checked={val(g, x).on} onChange={e => upd(g, x, { on: e.target.checked })} />
-              <div className="grow"><b style={{ fontWeight: 500 }}>{x.r.name}</b> <span className="faint">{x.r.pct}%</span><div className="muted small">a {accName(x.r.accountId)}{x.carryIn ? ` · incluye ${money(x.carryIn)} acumulado` : ''}</div></div>
+              <div className="grow"><b style={{ fontWeight: 500 }}>{x.r.name}</b> <span className="faint">{x.r.pct}%</span>{x.r.prio && <span className="pill gold" style={{ marginLeft: 6 }}>Prioridad</span>}<div className="muted small">{x.r.personal ? 'Meta personal' : 'Regla fija'}{x.carryIn ? ` · incluye ${money(x.carryIn)} acumulado` : ''}</div></div>
               <input type="number" inputMode="decimal" step="0.01" min="1" value={val(g, x).amount} onChange={e => upd(g, x, { amount: e.target.value })} aria-label={'Monto para ' + x.r.name} />
             </label>
           ) : (
@@ -269,13 +294,16 @@ export function ClientDetail({ id }) {
 /* ---------- deudas ---------- */
 export function DebtForm({ dir: dir0 }) {
   const [dir, setDir] = useState(dir0 || 'medeben');
-  const [f, setF] = useState({ person: '', total: '', concept: '', date: todayISO(), cuotas: '', freq: 'mensual', start: todayISO(), move: false, acc: 'principal' });
+  const [f, setF] = useState({ person: '', total: '', concept: '', date: todayISO(), cuotas: '', freq: 'mensual', start: todayISO(), move: false, acc: 'principal', due: '', remind: '', phone: '' });
   const up = k => e => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
   const saveIt = () => {
     const person = f.person.trim(), total = num(f.total);
     if (!person || total <= 0) return toast('Pon el nombre y el monto');
     const cu = parseInt(f.cuotas) || 0;
     const d = { id: uid(), dir, person, concept: f.concept.trim(), total, date: f.date || todayISO(), payments: [], plan: cu > 0 ? { cuotas: cu, freq: f.freq, start: f.start || todayISO() } : null };
+    if (f.due) d.due = f.due;
+    if (f.remind) d.remind = f.remind;
+    if (f.phone.trim()) d.phone = f.phone.trim();
     S.debts.push(d);
     if (f.move) S.tx.push(dir === 'debo'
       ? { id: uid(), type: 'debt_in', amount: total, to: f.acc, date: d.date, debtId: d.id, kindLabel: 'Préstamo recibido' }
@@ -293,7 +321,12 @@ export function DebtForm({ dir: dir0 }) {
     </div>
     <label className="field"><span>Concepto</span><input value={f.concept} onChange={up('concept')} placeholder={dir === 'debo' ? 'Ej: préstamo para laptop' : 'Ej: le presté para el pasaje'} /></label>
     <label className="field"><span>Fecha</span><input type="date" value={f.date} onChange={up('date')} /></label>
-    <div className="group-label">Plan de pagos</div>
+    <div className="field-row">
+      <label className="field"><span>{dir === 'debo' ? '¿Cuándo quedaste en pagar?' : '¿Cuándo dijo que te pagaría?'}</span><input type="date" value={f.due} onChange={up('due')} /></label>
+      {dir === 'medeben' && <label className="field"><span>Recuérdame cobrar el</span><input type="date" value={f.remind} onChange={up('remind')} /></label>}
+    </div>
+    {dir === 'medeben' && <label className="field"><span>WhatsApp, opcional</span><input type="tel" inputMode="tel" value={f.phone} onChange={up('phone')} placeholder="09…" /></label>}
+    <div className="group-label">Plan de pagos, opcional</div>
     <div className="field-row">
       <label className="field"><span>Número de cuotas</span><input type="number" inputMode="numeric" min="0" value={f.cuotas} onChange={up('cuotas')} placeholder="1 es un solo pago" /></label>
       <label className="field"><span>Frecuencia</span><select value={f.freq} onChange={up('freq')}><option value="semanal">Semanal</option><option value="quincenal">Quincenal</option><option value="mensual">Mensual</option></select></label>
@@ -342,6 +375,8 @@ export function DebtDetail({ id }) {
         <button className="btn btn-primary btn-block" onClick={pay}><Check />Registrar pago</button>
       </div>
     ) : <div className="card"><Empty e="✅">Deuda saldada</Empty></div>}
+    {!st.done && <DebtDates d={d} />}
+    {!debo && !st.done && <ReminderCard d={d} />}
     {st.schedule.length > 0 && <>
       <div className="group-label">Plan: {d.plan.cuotas} cuotas de {money(st.cuota)}, {d.plan.freq}</div>
       {st.schedule.map(s => <div className="flow-line" key={s.n}><span className="lbl">{s.done ? <CircleCheck size={15} className="pos" /> : s.date < todayISO() ? <TriangleAlert size={15} className="neg" /> : <Clock size={15} className="faint" />}Cuota {s.n} · {fmtDate(s.date)}</span><span className={'num ' + (s.done ? 'faint' : '')}>{money(s.amount)}</span></div>)}
@@ -352,6 +387,37 @@ export function DebtDetail({ id }) {
     </>}
     <div className="sheet-foot"><button className="btn btn-danger" onClick={delDebt}>Eliminar deuda</button></div>
   </>;
+}
+
+/* ---------- fechas de una deuda: lo que prometió y cuándo recordarte ---------- */
+function DebtDates({ d }) {
+  const debo = d.dir === 'debo';
+  const set = (k, v) => { if (v) d[k] = v; else delete d[k]; save(); };
+  return (
+    <div className="field-row mt">
+      <label className="field"><span>{debo ? 'Quedé en pagar el' : 'Dijo que pagaría el'}</span><input type="date" value={d.due || ''} onChange={e => set('due', e.target.value)} /></label>
+      {!debo && <label className="field"><span>Recuérdame cobrar el</span><input type="date" value={d.remind || ''} onChange={e => set('remind', e.target.value)} /></label>}
+    </div>
+  );
+}
+
+/** mensaje listo para recordar el pago, con copiar y WhatsApp */
+export function ReminderCard({ d, generic }) {
+  const text = generic || reminderText(d);
+  const phone = d && (d.phone || S.clients.find(c => c.phone && c.name.trim().toLowerCase() === d.person.trim().toLowerCase())?.phone);
+  const copy = async () => { try { await navigator.clipboard.writeText(text); toast('Mensaje copiado'); } catch { toast('No se pudo copiar'); } };
+  const later = () => { d.remind = addDays(todayISO(), 3); save(); toast(`Te lo recuerdo el ${fmtDate(d.remind)}`); };
+  return (
+    <div className="card mt" style={{ padding: 16 }}>
+      <div className="group-label" style={{ marginTop: 0 }}>{generic ? 'Mensaje para cobrar a cualquiera' : 'Mensaje para recordarle'}</div>
+      <p style={{ margin: '0 0 12px', lineHeight: 1.5 }}>{text}</p>
+      <div className="row wrap">
+        <button className="btn btn-sm btn-primary" onClick={copy}><Copy />Copiar</button>
+        {phone && <a className="btn btn-sm" href={waLink(phone, text)} target="_blank" rel="noreferrer"><MessageCircle />WhatsApp</a>}
+        {d && <button className="btn btn-sm" onClick={later}><Clock />Recordar en 3 días</button>}
+      </div>
+    </div>
+  );
 }
 
 /* ---------- menú rápido ---------- */

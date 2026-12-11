@@ -1,11 +1,11 @@
 import { MeshGradient } from '@paper-design/shaders-react';
 import { Search, ArrowRight } from 'lucide-react';
-import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, acc, accName, cat, debtStats, clientPending, sortTx, SRC_TYPES } from '@/core/core.js';
+import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, acc, accName, cat, debtStats, clientPending, sortTx, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
 import { useData, go, openSheet, useMedia } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
 import { MoneyTicker, TxRow, Empty, MonthNav, Bar, BlurFade } from '@/components/kit.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
-import { DistPlan, FixedIncome, AccountForm } from '@/sheets/forms.jsx';
+import { DistPlan, FixedIncome, AccountForm, DebtDetail } from '@/sheets/forms.jsx';
 import { openPalette } from '@/sheets/palette.jsx';
 import SpotlightCard from '@/components/SpotlightCard.jsx';
 
@@ -25,6 +25,8 @@ export default function Inicio() {
   const meDeben = r2(S.debts.filter(d => d.dir === 'medeben').reduce((a, d) => a + debtStats(d).left, 0) + S.clients.reduce((a, c) => a + clientPending(c.id).pending, 0));
   const debo = r2(S.debts.filter(d => d.dir === 'debo').reduce((a, d) => a + debtStats(d).left, 0));
   const recent = sortTx(S.tx).slice(0, 7);
+  const neto = r2(total + meDeben - debo); // patrimonio: tu dinero + lo que te deben − lo que debes
+  const cobros = dueCollections();
   const segs = [...m.byRule.filter(r => r.amount > 0).map(r => ({ c: acc(r.accountId)?.color || '#4d8dff', v: r.amount })), ...m.byGroup.map(g => ({ c: g.color, v: g.amount })), { c: 'rgba(255,255,255,.12)', v: Math.max(0, m.saldo) }].filter(s => s.v > 0);
   let d = 0; const dl = () => (d += 0.05);
 
@@ -43,12 +45,15 @@ export default function Inicio() {
                 />
               </div>
               <div className="label">Patrimonio total</div>
-              <div className="total"><MoneyTicker value={total} id="total" /></div>
+              <div className="total"><MoneyTicker value={neto} id="total" /></div>
+              <div className="small" style={{ opacity: 0.75, marginTop: 2 }}>{money(total)} en tus cuentas{meDeben > 0 ? ` · +${money(meDeben)} que te deben` : ''}{debo > 0 ? ` · −${money(debo)} que debes` : ''}</div>
               <div className="hero-split">
                 <div><b><MoneyTicker value={b.principal ?? 0} id="principal" /></b><span>{accName('principal')}</span></div>
                 <div><b><MoneyTicker value={metasSum} id="metas" /></b><span>En {metas.length} metas</span></div>
                 {projAccs.length > 0 && <div><b className="num">{money(r2(projAccs.reduce((a, p) => a + b[p.id], 0)))}</b><span>En proyectos</span></div>}
                 {b.efectivo !== undefined && <div><b className="num">{money(b.efectivo)}</b><span>Efectivo</span></div>}
+                {meDeben > 0 && <div><b className="num">+{money(meDeben)}</b><span>Me deben</span></div>}
+                {debo > 0 && <div><b className="num">−{money(debo)}</b><span>Debo</span></div>}
               </div>
             </section>
           </BlurFade>
@@ -73,6 +78,21 @@ export default function Inicio() {
                 <p className="muted small" style={{ margin: '-6px 0 14px' }}>Mira cuánto va a cada meta, muévelo en tu banco y luego confírmalo aquí.</p>
                 <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver cuánto va a cada meta</button>
               </SpotlightCard>
+            </BlurFade>
+          )}
+
+          {cobros.length > 0 && (
+            <BlurFade delay={dl()}>
+              <div className="card">
+                <h2><Ico e="🤝" />Toca cobrar <span className="end num pos">{money(r2(cobros.reduce((a, x) => a + x.st.left, 0)))}</span></h2>
+                {cobros.map(({ d, st }) => (
+                  <div className="tx" key={d.id} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>
+                    <div className="tx-ico"><Ico e="🔔" /></div>
+                    <div className="tx-main"><div className="tx-title">{d.person}</div><div className="tx-sub">{d.concept ? d.concept + ' · ' : ''}{st.next ? (st.overdue ? `Dijo que pagaría el ${fmtDate(st.next)}` : `Paga el ${fmtDate(st.next)}`) : `Recordatorio del ${fmtDate(d.remind)}`}</div></div>
+                    <span className="tx-amt num pos">{money(st.left)}</span>
+                  </div>
+                ))}
+              </div>
             </BlurFade>
           )}
 
