@@ -18,7 +18,7 @@ function createStore(initial) {
 }
 
 const [hv, hid] = (location.hash.slice(1) || 'inicio').split('/');
-export const ui = createStore({ view: hv || 'inicio', projectId: hid || null, peopleTab: 'proyectos', debtTab: 'medeben', txFilter: 'todo', memberFilter: 'todos' });
+export const ui = createStore({ view: hv || 'inicio', projectId: hid || null, peopleTab: 'trabajos', debtTab: 'medeben', txFilter: 'todo', memberFilter: 'todos' });
 export const useUI = () => useSyncExternalStore(ui.sub, ui.get);
 
 export function go(view, id, tab) {

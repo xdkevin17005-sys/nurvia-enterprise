@@ -4,7 +4,7 @@ import { Check, Copy, Trash2, ArrowLeftRight, MessageCircle, Phone, ChevronRight
 import {
   S, uid, num, r2, money, todayISO, fmtDay, fmtDate, acc, accName, project, client, debt, balances, pendingCash, distPlan, confirmDist,
   activeRules, addIncome, deleteTx, clientPending, memberPaid, debtStats, colorFor, initials, sortTx, waLink, PALETTE, save, MIN_META,
-  personalMetas, personalPct, priorityFor, liveRows, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE,
+  personalMetas, personalPct, priorityFor, liveRows, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE, jobsOf,
 } from '@/core/core.js';
 import { openSheet, closeSheet, toast, go, useData } from '@/lib/app-state.js';
 import { Ico, ACCOUNT_ICONS } from '@/lib/icons.jsx';
@@ -294,6 +294,12 @@ export function ClientDetail({ id }) {
     </div>
     {c.note && <p className="muted">{c.note}</p>}
     {wa && <a className="btn btn-sm" href={wa} target="_blank" rel="noopener" style={{ marginBottom: 10 }}><MessageCircle />Recordar por WhatsApp</a>}
+    {jobsOf(id).length > 0 && <><div className="group-label">Trabajos únicos</div>{jobsOf(id).map(j => { const st = debtStats(j); return (
+      <div className="tx" key={j.id} onClick={() => openSheet(() => <DebtDetail id={j.id} />)}>
+        <div className="tx-ico"><Ico e="🧩" /></div>
+        <div className="tx-main"><div className="tx-title">{j.concept}</div><div className="tx-sub">{[j.category, fmtDate(j.date), money(j.total)].filter(Boolean).join(' · ')}</div></div>
+        {st.done ? <span className="pill green"><Check />Pagado</span> : <span className="pill red">Debe {money(st.left)}</span>}
+      </div>); })}</>}
     <div className="group-label">Proyectos</div>
     {projs.length ? projs.map(p => {
       const m = p.members.find(x => x.clientId === id); const paid = memberPaid(p.id, id); const owe = r2(Math.max(0, m.price - paid));
@@ -306,6 +312,47 @@ export function ClientDetail({ id }) {
     }) : <p className="muted small">No pertenece a ningún proyecto.</p>}
     {pays.length > 0 && <><div className="group-label">Pagos</div><div className="tx-list">{pays.map(t => <TxRow key={t.id} t={t} />)}</div></>}
     <div className="sheet-foot"><button className="btn" onClick={() => openSheet(() => <ClientForm id={id} />)}>Editar</button></div>
+  </>;
+}
+
+/* ---------- trabajo único: algo que hiciste una sola vez para un cliente ---------- */
+export function JobForm() {
+  const cats = [...new Set(S.debts.filter(d => d.job && d.category).map(d => d.category))];
+  const [f, setF] = useState({ client: '', concept: '', category: '', price: '', date: todayISO(), paid: false, acc: 'principal', due: '' });
+  const up = k => e => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  const known = S.clients.find(c => c.name.trim().toLowerCase() === f.client.trim().toLowerCase());
+  const saveIt = () => {
+    const name = f.client.trim(), price = num(f.price);
+    if (!name || !f.concept.trim() || price <= 0) return toast('Ingresa el cliente, el trabajo y el precio');
+    let c = known; if (!c) { c = { id: uid(), name, phone: '', note: '' }; S.clients.push(c); }
+    const d = { id: uid(), dir: 'medeben', job: true, clientId: c.id, person: c.name, concept: f.concept.trim(), category: f.category.trim(), total: price, date: f.date || todayISO(), payments: [], plan: null, sourceId: 's-negocio' };
+    if (f.due && !f.paid) d.due = f.due;
+    if (c.phone) d.phone = c.phone;
+    S.debts.push(d);
+    if (f.paid) {
+      const tid = addIncome({ amount: price, sourceId: d.sourceId, clientId: c.id, to: f.acc, date: d.date, note: d.concept });
+      S.tx.find(x => x.id === tid).debtId = d.id;
+      d.payments.push({ id: uid(), amount: price, date: d.date, txId: tid });
+    }
+    save(); closeSheet(); toast(f.paid ? 'Trabajo y pago registrados' : 'Trabajo registrado: queda por cobrar', f.paid);
+  };
+  return <>
+    <SheetHead>Nuevo trabajo único</SheetHead>
+    <p className="muted small" style={{ marginTop: -6 }}>Algo que hiciste una sola vez para un cliente. Si aún no te paga, queda en «Por cobrar».</p>
+    <label className="field"><span>Cliente</span><input list="job-clients" value={f.client} onChange={up('client')} placeholder="Nombre del cliente" autoFocus />
+      <datalist id="job-clients">{S.clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
+      {f.client.trim() && <small className="faint">{known ? 'Cliente registrado' : 'Se creará como cliente nuevo'}</small>}</label>
+    <label className="field"><span>¿Qué trabajo hiciste?</span><input value={f.concept} onChange={up('concept')} placeholder="Ej.: informe de producción" /></label>
+    <div className="field-row">
+      <label className="field"><span>Tipo de trabajo</span><input list="job-cats" value={f.category} onChange={up('category')} placeholder="Ej.: informe, diseño, curso" />
+        <datalist id="job-cats">{cats.map(x => <option key={x} value={x} />)}</datalist></label>
+      <label className="field"><span>Precio</span><input type="number" inputMode="decimal" value={f.price} onChange={up('price')} placeholder="0" /></label>
+    </div>
+    <label className="field"><span>Fecha</span><input type="date" value={f.date} onChange={up('date')} /></label>
+    <label className="toggle-row"><input type="checkbox" checked={f.paid} onChange={up('paid')} /><div className="grow"><b style={{ fontWeight: 500 }}>Ya me pagó</b><div className="muted small">Se registra como ingreso y pasa a «Por distribuir»</div></div></label>
+    {f.paid ? <label className="field mt"><span>Entra a</span><select value={f.acc} onChange={up('acc')}><AccOptions /></select></label>
+      : <label className="field mt"><span>Fecha en que prometió pagar, opcional</span><input type="date" value={f.due} onChange={up('due')} /></label>}
+    <div className="sheet-foot"><button className="btn btn-primary" onClick={saveIt}>Guardar</button></div>
   </>;
 }
 
@@ -368,7 +415,11 @@ export function DebtDetail({ id }) {
   const pay = () => {
     const a = num(amt); if (a <= 0) return toast('Pon un monto');
     const p = { id: uid(), amount: a, date, txId: null };
-    if (accId) {
+    if (accId && d.job) {
+      // un trabajo cobrado es un ingreso: entra a la distribución como cualquier otro
+      const tid = addIncome({ amount: a, sourceId: d.sourceId || 's-negocio', clientId: d.clientId, to: accId, date, note: d.concept });
+      const t = S.tx.find(x => x.id === tid); t.debtId = d.id; p.txId = tid;
+    } else if (accId) {
       const t = debo ? { id: uid(), type: 'debt_out', amount: a, from: accId, date, debtId: d.id, kindLabel: 'Pago de deuda' } : { id: uid(), type: 'debt_in', amount: a, to: accId, date, debtId: d.id, kindLabel: 'Cobro de préstamo' };
       S.tx.push(t); p.txId = t.id;
     }
@@ -376,10 +427,10 @@ export function DebtDetail({ id }) {
     const ok = debtStats(d).done; toast(ok ? 'Deuda saldada' : 'Pago registrado', ok);
   };
   const delPay = pid => { const p = d.payments.find(x => x.id === pid); if (p?.txId) S.tx = S.tx.filter(t => t.id !== p.txId); d.payments = d.payments.filter(x => x !== p); save(); };
-  const delDebt = () => { if (!confirm('¿Eliminar esta deuda y sus movimientos?')) return; S.tx = S.tx.filter(t => t.debtId !== id); S.debts = S.debts.filter(x => x.id !== id); save(); closeSheet(); };
+  const delDebt = () => { if (!confirm(d.job ? '¿Eliminar este trabajo y sus pagos?' : '¿Eliminar esta deuda y sus movimientos?')) return; S.tx = S.tx.filter(t => t.debtId !== id); S.debts = S.debts.filter(x => x.id !== id); save(); closeSheet(); };
   return <>
     <SheetHead><Avatar name={d.person} />{d.person}</SheetHead>
-    <p className="muted" style={{ marginTop: -6 }}>{debo ? 'Le debes' : 'Te debe'}{d.concept ? ' · ' + d.concept : ''} · desde {fmtDate(d.date)}</p>
+    <p className="muted" style={{ marginTop: -6 }}>{d.job ? 'Trabajo único' : debo ? 'Le debes' : 'Te debe'}{d.concept ? ' · ' + d.concept : ''}{d.category ? ' · ' + d.category : ''} · {fmtDate(d.date)}</p>
     <div className="row between"><span className={'num ' + (debo ? 'neg' : 'pos')} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}>{money(st.left)}</span><span className="muted">de {money(d.total)}</span></div>
     <div style={{ margin: '10px 0 16px' }}><Bar pct={d.total ? st.paid / d.total * 100 : 0} color={debo ? 'var(--neg)' : 'var(--accent)'} /></div>
     {!st.done ? (
@@ -390,6 +441,7 @@ export function DebtDetail({ id }) {
           <label className="field"><span>Fecha</span><input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
         </div>
         <label className="field"><span>{debo ? 'Sale de' : 'Entra a'}</span><select value={accId} onChange={e => setAccId(e.target.value)}><AccOptions /><option value="">Sin movimiento de dinero</option></select></label>
+        {d.job && <p className="faint small" style={{ margin: '0 0 10px' }}>Se registra como ingreso y pasa a «Por distribuir».</p>}
         <button className="btn btn-primary btn-block" onClick={pay}><Check />Registrar pago</button>
       </div>
     ) : <div className="card"><Empty e="✅">Deuda saldada</Empty></div>}
@@ -403,7 +455,7 @@ export function DebtDetail({ id }) {
       <div className="group-label">Pagos registrados</div>
       {[...d.payments].reverse().map(p => <div className="flow-line" key={p.id}><span className="lbl">{fmtDate(p.date)}</span><span className="row"><b className="num" style={{ fontWeight: 500 }}>{money(p.amount)}</b><button className="del-btn" onClick={() => delPay(p.id)} aria-label="Borrar pago"><Trash2 /></button></span></div>)}
     </>}
-    <div className="sheet-foot"><button className="btn btn-danger" onClick={delDebt}>Eliminar deuda</button></div>
+    <div className="sheet-foot"><button className="btn btn-danger" onClick={delDebt}>{d.job ? 'Eliminar trabajo' : 'Eliminar deuda'}</button></div>
   </>;
 }
 
@@ -449,6 +501,7 @@ export function QuickMenu() {
       {item('⇄', 'Transferir a una meta', () => startWizard('transfer'))}
       {item('📌', 'Ingresos fijos', () => openSheet(() => <FixedIncome />))}
       {item('🤝', 'Deuda o préstamo', () => openSheet(() => <DebtForm />))}
+      {item('🧩', 'Trabajo único', () => openSheet(() => <JobForm />))}
       {item('📁', 'Proyecto', () => openSheet(() => <ProjectForm />))}
     </div>
   </>;

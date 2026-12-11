@@ -3,13 +3,16 @@ import { useState } from 'react';
 import {
   S, r2, money, balances, totalOwn, KIND_NAMES, GENERIC_REMINDER, projectStats, clientPending, debtStats, colorFor, initials, fmtDate, periodReport,
   ymOf, todayISO, monthLabel, periodRange, sortTx, fmtDay, accName, project, memberRows, waLink, norm, save, uid, num,
+  acc, shiftMonth, periodStart, periodEnd, balanceSeries, periodTotals, expenseByCat, jobsOf,
 } from '@/core/core.js';
+import { motion } from 'motion/react';
+import { AreaChart, Donut, PairBars } from '@/components/charts.jsx';
 import { useData, useUI, ui, go, openSheet, toast } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
 import { TxRow, Empty, MonthNav, Seg, Bar, BlurFade, MoneyTicker } from '@/components/kit.jsx';
 import SpotlightCard from '@/components/SpotlightCard.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
-import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit, ReminderCard } from '@/sheets/forms.jsx';
+import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit, ReminderCard, JobForm } from '@/sheets/forms.jsx';
 
 const spot = { '--spotlight-card-surface': 'rgba(255,255,255,.035)', '--spotlight-card-border': 'rgba(238,241,247,.08)', '--spotlight-card-shadow': 'none' };
 const Avatar = ({ name, size }) => <div className="avatar" style={{ background: colorFor(name), ...(size ? { width: size, height: size, fontSize: size * 0.38, borderRadius: size / 3 } : {}) }}>{initials(name)}</div>;
@@ -18,33 +21,65 @@ const Avatar = ({ name, size }) => <div className="avatar" style={{ background: 
 export function Cuentas() {
   useData();
   const b = balances();
+  const ruleOf = a => S.rules.find(r => r.accountId === a.id && r.on && r.pct > 0);
   const card = (a, i) => {
     const pct = a.goal > 0 ? Math.min(100, b[a.id] / a.goal * 100) : 0;
-    const rule = S.rules.find(r => r.accountId === a.id && r.on && r.pct > 0);
+    const rule = ruleOf(a);
     return (
       <BlurFade key={a.id} delay={0.03 * i}>
-        <SpotlightCard className="card tap" style={spot} spotlightColor={a.color} intensity={0.1} onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
+        <SpotlightCard className="card tap acc-card" style={spot} spotlightColor={a.color} intensity={0.1} onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
           <div className="acc-top">
             <div className="acc-ico" style={{ background: a.color + '1f', color: a.color }}><Ico e={a.icon} /></div>
-            <div><div className="acc-name">{a.name}</div><div className="faint small">{KIND_NAMES[a.kind]}{rule ? ` · recibe ${rule.pct}%` : ''}</div></div>
+            <div style={{ minWidth: 0 }}><div className="acc-name">{a.name}</div><div className="faint small">{KIND_NAMES[a.kind]}{rule ? ` · recibe ${rule.pct}%` : ''}</div></div>
           </div>
           <div className={'acc-bal ' + (b[a.id] < 0 ? 'neg' : '')}><MoneyTicker value={b[a.id]} id={'acc-' + a.id} /></div>
-          {a.goal ? <><div className="row between small muted" style={{ margin: '10px 0 6px' }}><span>Meta {money(a.goal)}</span><span className="num">{Math.round(pct)}%</span></div><Bar pct={pct} color={a.color} /></> : null}
+          <div className="acc-foot">
+            {a.goal ? <><div className="row between small muted"><span>Meta {money(a.goal)}</span><span className="num">{Math.round(pct)}%</span></div><Bar pct={pct} color={a.color} /></> : <div className="faint small">Sin monto objetivo</div>}
+          </div>
         </SpotlightCard>
       </BlurFade>
     );
   };
-  const sec = (title, list) => list.length ? <><div className="section-label">{title}</div><div className="cards">{list.map(card)}</div></> : null;
+  const sum = list => r2(list.reduce((x, a) => x + b[a.id], 0));
+  const sec = (title, list) => list.length ? <><div className="acc-sum"><h3>{title}</h3><span className="num">{money(sum(list))}</span></div><div className="acc-cards">{list.map(card)}</div></> : null;
+  const main = S.accounts.filter(a => a.kind === 'main'), cash = S.accounts.filter(a => a.kind === 'cash');
+  const metas = S.accounts.filter(a => a.kind === 'meta');
+  const liquid = [...main, ...cash];
   return (
     <div className="page">
       <div className="page-head">
         <div><h1>Cuentas y metas</h1><p>Total <b className="num">{money(totalOwn(b))}</b></p></div>
         <div className="row"><button className="btn btn-sm" onClick={() => startWizard('transfer')}><ArrowLeftRight />Mover</button><button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <AccountForm />)}><Plus />Meta</button></div>
       </div>
-      {sec('Cuenta principal y efectivo', S.accounts.filter(a => a.kind === 'main' || a.kind === 'cash'))}
-      {sec('Metas', S.accounts.filter(a => a.kind === 'meta'))}
+      <div className="acc-sum"><h3>Dinero disponible</h3><span className="num">{money(sum(liquid))}</span></div>
+      <div className="acc-hero-grid">
+        {main.map(a => (
+          <BlurFade key={a.id}>
+            <SpotlightCard className="card tap acc-main" style={spot} spotlightColor={a.color} intensity={0.12} onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
+              <div className="acc-top"><div className="acc-ico" style={{ background: a.color + '1f', color: a.color }}><Ico e={a.icon} /></div><div><div className="acc-name">{a.name}</div><div className="faint small">Cuenta principal · aquí entra tu dinero</div></div></div>
+              <div className={'acc-bal ' + (b[a.id] < 0 ? 'neg' : '')}><MoneyTicker value={b[a.id]} id={'acc-' + a.id} /></div>
+            </SpotlightCard>
+          </BlurFade>
+        ))}
+        <div className="acc-sub-list">
+          {cash.map(a => (
+            <BlurFade key={a.id} delay={0.04}>
+              <div className="card tap" onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
+                <div className="row between"><span className="row"><span className="acc-ico" style={{ background: a.color + '1f', color: a.color, width: 34, height: 34 }}><Ico e={a.icon} /></span><span className="acc-name">{a.name}</span></span><b className="num" style={{ fontSize: 20 }}>{money(b[a.id])}</b></div>
+              </div>
+            </BlurFade>
+          ))}
+          <BlurFade delay={0.06}>
+            <div className="card">
+              <div className="row between"><span className="muted small">Guardado en metas</span><b className="num" style={{ fontSize: 20 }}>{money(sum(metas))}</b></div>
+              <div className="stackbar" style={{ margin: '12px 0 0' }}>{metas.filter(a => b[a.id] > 0).map(a => <span key={a.id} title={`${a.name} ${money(b[a.id])}`} style={{ flexGrow: b[a.id], background: a.color }} />)}</div>
+            </div>
+          </BlurFade>
+        </div>
+      </div>
+      {sec('Metas', metas)}
       {sec('Cuentas de proyectos', S.accounts.filter(a => a.kind === 'project'))}
-      {sec('Cuentas externas, no suman a tu total', S.accounts.filter(a => a.kind === 'external'))}
+      {sec('Cuentas externas · no suman a tu total', S.accounts.filter(a => a.kind === 'external'))}
       <p className="faint small mt">Selecciona una cuenta para ajustar su saldo, modificar la meta o consultar sus movimientos.</p>
     </div>
   );
@@ -68,7 +103,24 @@ export function Clientes() {
     );
   };
   let body;
-  if (tab === 'proyectos') {
+  if (tab === 'trabajos') {
+    const jobs = S.debts.filter(d => d.job).map(d => ({ d, st: debtStats(d) })).sort((x, y) => (x.st.done - y.st.done) || String(y.d.date).localeCompare(String(x.d.date)));
+    const owed = r2(jobs.reduce((a, x) => a + x.st.left, 0));
+    body = jobs.length ? (
+      <div className="card">
+        <h2>Trabajos únicos <span className="end small muted">Por cobrar <b className={'num ' + (owed > 0 ? 'neg' : '')}>{money(owed)}</b></span></h2>
+        {jobs.map(({ d, st }) => (
+          <div className="job-row" key={d.id}>
+            <Avatar name={d.person} />
+            <div className="tx-main" style={{ cursor: 'pointer' }} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}><div className="tx-title">{d.person} · {d.concept}</div><div className="tx-sub">{[d.category, fmtDate(d.date), money(d.total)].filter(Boolean).join(' · ')}</div></div>
+            <div className="acts">
+              {st.done ? <span className="pill green">Pagado</span> : <><span className="pill red">Debe {money(st.left)}</span><button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>Registrar pago</button></>}
+            </div>
+          </div>
+        ))}
+      </div>
+    ) : <div className="card"><Empty e="🧩">Un trabajo único es algo que hiciste una sola vez para un cliente, por ejemplo <b>un informe</b> o <b>un diseño</b>.<div className="mt"><button className="btn btn-primary" onClick={() => openSheet(() => <JobForm />)}><Plus />Nuevo trabajo único</button></div></Empty></div>;
+  } else if (tab === 'proyectos') {
     const list = S.projects.filter(p => !p.archived), arch = S.projects.filter(p => p.archived);
     body = <>
       {list.length ? <div className="cards">{list.map(pcard)}</div> : <div className="card"><Empty e="📁">Crea un proyecto, por ejemplo <b>Curso atención al ciudadano</b>, y agrega a los clientes que lo tomaron.<div className="mt"><button className="btn btn-primary" onClick={() => openSheet(() => <ProjectForm />)}><Plus />Nuevo proyecto</button></div></Empty></div>}
@@ -78,11 +130,11 @@ export function Clientes() {
     const list = [...S.clients].sort((a, b) => a.name.localeCompare(b.name));
     body = list.length ? (
       <div className="card"><div className="tx-list">{list.map(c => {
-        const pend = clientPending(c.id).pending; const nproj = S.projects.filter(p => p.members.some(m => m.clientId === c.id)).length;
+        const nj = jobsOf(c.id); const pend = r2(clientPending(c.id).pending + nj.reduce((a, d) => a + debtStats(d).left, 0)); const nproj = S.projects.filter(p => p.members.some(m => m.clientId === c.id)).length;
         return (
           <div className="tx" key={c.id} onClick={() => openSheet(() => <ClientDetail id={c.id} />)}>
             <Avatar name={c.name} />
-            <div className="tx-main"><div className="tx-title">{c.name}</div><div className="tx-sub">{nproj} {nproj === 1 ? 'proyecto' : 'proyectos'}{c.phone ? ' · ' + c.phone : ''}</div></div>
+            <div className="tx-main"><div className="tx-title">{c.name}</div><div className="tx-sub">{[nproj ? `${nproj} ${nproj === 1 ? 'proyecto' : 'proyectos'}` : '', nj.length ? `${nj.length} ${nj.length === 1 ? 'trabajo único' : 'trabajos únicos'}` : ''].filter(Boolean).join(' · ') || 'Sin trabajos'}{c.phone ? ' · ' + c.phone : ''}</div></div>
             {pend ? <span className="pill red">Debe {money(pend)}</span> : <span className="pill green">Al día</span>}
           </div>
         );
@@ -92,10 +144,13 @@ export function Clientes() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Clientes</h1><p>Proyectos, pagos recibidos y saldos pendientes</p></div>
-        <button className="btn btn-sm btn-primary" onClick={() => openSheet(() => tab === 'proyectos' ? <ProjectForm /> : <ClientForm />)}><Plus />{tab === 'proyectos' ? 'Proyecto' : 'Cliente'}</button>
+        <div><h1>Clientes</h1><p>Proyectos, trabajos únicos, pagos y saldos pendientes</p></div>
+        <div className="row">
+          {tab !== 'trabajos' && <button className="btn btn-sm" onClick={() => openSheet(() => <JobForm />)}><Plus />Trabajo único</button>}
+          <button className="btn btn-sm btn-primary" onClick={() => openSheet(() => tab === 'proyectos' ? <ProjectForm /> : tab === 'trabajos' ? <JobForm /> : <ClientForm />)}><Plus />{tab === 'proyectos' ? 'Proyecto' : tab === 'trabajos' ? 'Trabajo único' : 'Cliente'}</button>
+        </div>
       </div>
-      <Seg id="people" value={tab} onChange={v => ui.set({ peopleTab: v })} options={[['proyectos', 'Proyectos'], ['clientes', 'Clientes']]} />
+      <Seg id="people" value={tab} onChange={v => ui.set({ peopleTab: v })} options={[['trabajos', 'Trabajos únicos'], ['proyectos', 'Proyectos'], ['clientes', 'Clientes']]} />
       {body}
     </div>
   );
@@ -201,7 +256,7 @@ export function Deudas() {
       <Seg id="debts" value={tab} onChange={v => ui.set({ debtTab: v })} options={[['medeben', 'Por cobrar'], ['debo', 'Por pagar']]} />
       <div className="card" style={{ marginBottom: 14 }}>
         <div className="muted small">{tab === 'debo' ? 'Total por pagar' : 'Total por cobrar'}</div>
-        <div className={'num ' + (tab === 'debo' ? 'neg' : 'pos')} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}><MoneyTicker value={r2(totalLeft + projTotal)} id={'debt-' + tab} /></div>
+        <div className={'num ' + (totalLeft + projTotal > 0 ? 'neg' : '')} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}><MoneyTicker value={r2(totalLeft + projTotal)} id={'debt-' + tab} /></div>
         {projTotal > 0 && <div className="muted small">{money(totalLeft)} en préstamos · {money(projTotal)} pendiente de proyectos</div>}
       </div>
       {tab === 'medeben' && <div style={{ marginBottom: 14 }}><ReminderCard generic={GENERIC_REMINDER} /></div>}
@@ -234,27 +289,58 @@ export function Informes() {
   useData();
   const cur = ymOf(todayISO());
   const periods = [...new Set(S.tx.map(t => ymOf(t.date)))].sort().reverse();
-  const list3 = (title, items, cls) => (
-    <div><div className="group-label">{title}</div>
-      {items.length ? items.map((x, i) => <div className="flow-line" key={i}><span className="lbl"><span className="faint num" style={{ width: 14 }}>{i + 1}</span><Ico e={x.ico} size={15} className="faint" />{x.name}</span><span className={'num ' + cls}>{money(x.v)}</span></div>) : <p className="faint small">Sin datos</p>}
-    </div>
-  );
+  const hist = periodTotals(6);
+  const short = ym => monthLabel(ym).split(' ')[0].slice(0, 3);
+  const ranking = (title, items, color) => {
+    const max = Math.max(1, ...items.map(x => x.v));
+    return (
+      <div><div className="group-label" style={{ marginTop: 0 }}>{title}</div>
+        {items.length ? items.map((x, i) => (
+          <div className="hbar-row" key={i}>
+            <Ico e={x.ico} size={15} className="faint" /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{x.name}</span><span className="num">{money(x.v)}</span>
+            <div className="hb"><motion.span style={{ background: x.color || color }} initial={{ width: 0 }} animate={{ width: `${(x.v / max) * 100}%` }} transition={{ type: 'spring', bounce: 0, duration: 0.8, delay: i * 0.05 }} /></div>
+          </div>
+        )) : <p className="faint small">Sin datos</p>}
+      </div>
+    );
+  };
   return (
     <div className="page">
       <div className="page-head"><div><h1>Informes</h1><p>Cada mes se cierra el día {S.cutDay} y su resumen queda aquí</p></div></div>
+      {periods.length > 0 && (
+        <BlurFade><div className="card" style={{ marginBottom: 14 }}>
+          <h2>Últimos 6 meses <span className="end faint small">Ingresos frente a gastos</span></h2>
+          <PairBars data={hist} label={d => short(d.ym)} height={160} />
+        </div></BlurFade>
+      )}
       <div className="grid">{periods.length ? periods.map((ym, i) => {
         const r = periodReport(ym);
+        const byCat = expenseByCat(ym);
+        const free = r2(r.m.incomeA - r.m.dist - r.spent);
+        const where = [
+          ...r.m.byRule.filter(x => x.amount > 0).map(x => ({ name: x.name, v: x.amount, color: acc(x.accountId)?.color || '#4d8dff' })),
+          ...(r.spent > 0 ? [{ name: 'Gastos', v: r.spent, color: '#f87171' }] : []),
+          ...(free > 0 ? [{ name: 'Disponible', v: free, color: 'rgba(238,241,247,.35)' }] : []),
+        ];
         return (
           <BlurFade key={ym} delay={0.04 * i}>
             <div className="card">
               <h2>{monthLabel(ym)} {ym === cur ? <span className="pill gold">En curso</span> : <span className="pill">Cerrado</span>}</h2>
               <p className="faint small" style={{ margin: '-8px 0 14px' }}>{periodRange(ym)} · {r.n} movimientos</p>
-              <div className="row wrap" style={{ gap: 28, marginBottom: 8 }}>
-                <div><div className="muted small">Ingresos</div><div className="num pos" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.m.incomeA)}</div></div>
-                <div><div className="muted small">Gastos</div><div className="num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.spent)}</div></div>
-                <div><div className="muted small">Ahorro en metas</div><div className="num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.m.dist)}</div></div>
+              <div className="rep-kpis">
+                <div className="kpi"><span>Ingresos</span><b className="num pos">{money(r.m.incomeA)}</b></div>
+                <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: '#93c5fd' }}>{money(r.m.dist)}</b></div>
+                <div className="kpi"><span>Gastos</span><b className="num neg">{money(r.spent)}</b></div>
+                <div className="kpi"><span>Te quedó libre</span><b className={'num ' + (free < 0 ? 'neg' : '')}>{money(free)}</b></div>
               </div>
-              <div className="grid grid-3">{list3('Mayores ingresos', r.topInc, 'pos')}{list3('Mayores gastos', r.topExp, '')}{list3('Metas que más recibieron', r.topMeta, '')}</div>
+              <div className="rep-grid">
+                <div><div className="group-label" style={{ marginTop: 0 }}>¿A dónde fue tu dinero?</div>{where.length ? <Donut items={where} center={money(r.m.incomeA)} sub="ingresos" size={140} thick={16} /> : <p className="faint small">Sin datos</p>}</div>
+                <div><div className="group-label" style={{ marginTop: 0 }}>Gastos por categoría</div>{byCat.length ? <Donut items={byCat} center={money(r.spent)} sub="gastado" size={140} thick={16} /> : <p className="faint small">Sin gastos este mes</p>}</div>
+              </div>
+              <div className="rep-grid" style={{ marginTop: 18 }}>
+                {ranking('De dónde vino tu dinero', r.topInc, '#4ade80')}
+                {ranking('Metas que más recibieron', r.topMeta.map(x => ({ ...x, color: S.accounts.find(a => a.name === x.name)?.color })), '#60a5fa')}
+              </div>
             </div>
           </BlurFade>
         );
@@ -266,18 +352,42 @@ export function Informes() {
 /* ---------- Movimientos ---------- */
 export function Movimientos() {
   useData();
-  const { txFilter: f } = useUI();
-  const match = t => f === 'todo' || (f === 'ingresos' && t.type === 'income') || (f === 'gastos' && t.type === 'expense') || (f === 'mover' && (t.type === 'transfer' || t.type === 'adjust')) || (f === 'deudas' && t.type.startsWith('debt'));
-  const list = sortTx(S.tx.filter(t => ymOf(t.date) === S.month && match(t)));
+  const { txFilter: f0 } = useUI();
+  const f = ['todo', 'ingresos', 'gastos', 'mover'].includes(f0) ? f0 : 'todo';
+  const [range, setRange] = useState('mes');
+  const today = todayISO();
+  const from = range === 'mes' ? periodStart(S.month) : periodStart(shiftMonth(ymOf(today), range === '3m' ? -2 : -5));
+  const to = range === 'mes' ? (periodEnd(S.month) < today ? periodEnd(S.month) : today) : today;
+  const series = balanceSeries(from, to < from ? from : to);
+  const hist = periodTotals(6);
+  const short = ym => monthLabel(ym).split(' ')[0].slice(0, 3);
+  const match = t => f === 'todo' || (f === 'ingresos' && t.type === 'income') || (f === 'gastos' && t.type === 'expense') || (f === 'mover' && (t.type === 'transfer' || t.type === 'adjust'));
+  const monthTx = S.tx.filter(t => ymOf(t.date) === S.month);
+  const list = sortTx(monthTx.filter(match));
+  const inc = r2(monthTx.filter(t => t.type === 'income' && acc(t.to)?.kind !== 'external').reduce((a, t) => a + t.amount, 0));
+  const exp = r2(monthTx.filter(t => t.type === 'expense').reduce((a, t) => a + t.amount, 0));
   const out = []; let day = '';
   for (const t of list) { if (t.date !== day) { day = t.date; out.push(<div className="day-head" key={'d' + day}>{fmtDay(day)}</div>); } out.push(<TxRow key={t.id} t={t} />); }
-  const fl = (k, n) => <button key={k} className={'chip ' + (f === k ? 'sel' : '')} onClick={() => ui.set({ txFilter: k })}>{n}</button>;
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Movimientos</h1><p>{list.length} en {monthLabel(S.month)}</p></div><MonthNav /></div>
-      <div className="chips" style={{ marginBottom: 14 }}>{fl('todo', 'Todo')}{fl('ingresos', 'Ingresos')}{fl('gastos', 'Gastos')}{fl('mover', 'Movimientos')}{fl('deudas', 'Deudas')}</div>
-      <div className="card"><div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos registrados en este mes.</Empty>}</div></div>
+      <div className="page-head"><div><h1>Movimientos</h1><p>Cómo se mueve tu dinero</p></div><MonthNav /></div>
+      <div className="mv-charts">
+        <BlurFade><div className="card">
+          <h2>Tu dinero <span className="range-chips">{[['mes', 'Mes'], ['3m', '3 meses'], ['6m', '6 meses']].map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}</span></h2>
+          <AreaChart data={series} color="#60a5fa" height={190} />
+        </div></BlurFade>
+        <BlurFade delay={0.05}><div className="card">
+          <h2>Ingresos y gastos</h2>
+          <PairBars data={hist} label={d => short(d.ym)} height={190} />
+        </div></BlurFade>
+      </div>
+      <BlurFade delay={0.08}><div className="card">
+        <div className="row between wrap" style={{ marginBottom: 10 }}>
+          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Entre cuentas']]} />
+        </div>
+        <div className="mv-totals"><span>Entró <b className="num pos">{money(inc)}</b></span><span>Salió <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>
+        <div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos de este tipo en este mes.</Empty>}</div>
+      </div></BlurFade>
     </div>
   );
 }
-
