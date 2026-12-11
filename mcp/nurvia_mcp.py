@@ -421,14 +421,24 @@ def dist_plan(doc):
     main = next((i for i in ids if accs[i].get('kind') == 'main'), ids[0] if ids else None)
     carry = doc.get('carry') or {}
     groups = []
+    bal = balances(doc)
     for acc_id in ids:
-        base = r2(sum(t['amount'] for t in by[acc_id]))
+        pend_sum = r2(sum(t['amount'] for t in by[acc_id]))
+        avail = r2(max(0, bal.get(acc_id, 0)))
+        base = r2(min(pend_sum, avail))  # nunca más de lo que hay de verdad en la cuenta
+        rules = active_rules(doc) + personal_rules(doc, period(today(), doc.get('cutDay', 5)))
         rows = []
-        for r in active_rules(doc) + personal_rules(doc, period(today(), doc.get('cutDay', 5))):
+        for r in rules:
             c = r2(carry.get(r['id'], 0)) if acc_id == main else 0
-            raw = r2(base * float(r['pct']) / 100 + c)
-            rows.append({'r': r, 'raw': raw, 'big': raw >= MIN_META})
-        groups.append({'acc': accs[acc_id], 'base': base, 'rows': rows})
+            rows.append({'r': r, 'raw': r2(base * float(r['pct']) / 100 + c), 'c': c})
+        want = r2(min(avail, base + sum(x['c'] for x in rows)))
+        tot = r2(sum(x['raw'] for x in rows))
+        if rows and (abs(sum(float(r['pct']) for r in rules) - 100) < 0.01 or tot > want):
+            k = next((i for i, x in enumerate(rows) if x['r'].get('prio')), max(range(len(rows)), key=lambda i: rows[i]['raw']))
+            rows[k]['raw'] = r2(max(0, rows[k]['raw'] + want - tot))
+        for x in rows:
+            x['big'] = x['raw'] >= MIN_META
+        groups.append({'acc': accs[acc_id], 'base': base, 'pend': pend_sum, 'avail': avail, 'rows': rows})
     return pend, groups, accs
 
 
@@ -450,6 +460,8 @@ def t_plan(a):
     out = [f'Por distribuir: {money(r2(sum(t["amount"] for t in pend)))} de {len(pend)} ingreso(s). Mínimo del banco: $1 por movimiento.']
     for g in groups:
         out.append(f"\nDesde {g['acc']['name']} ({money(g['base'])}):")
+        if g['base'] < g['pend']:
+            out.append(f"(Ingresos pendientes {money(g['pend'])}, pero en la cuenta hay {money(g['avail'])}: se reparte solo lo disponible.)")
         for x in g['rows']:
             dest = accs[x['r']['accountId']]['name']
             out.append(f"- {x['r']['name']} {x['r']['pct']}% → {dest}: {money(x['raw'])}" + (' ★ prioridad' if x['r'].get('prio') else '') + ('' if x['big'] else ' (menos de $1, se acumula)'))

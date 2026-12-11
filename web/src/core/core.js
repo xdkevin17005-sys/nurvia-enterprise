@@ -263,18 +263,55 @@ export function distPlan() {
   const pend = pendingCash().filter(t => acc(t.to));
   const byAcc = {}; for (const t of pend) (byAcc[t.to] = byAcc[t.to] || []).push(t);
   const ids = Object.keys(byAcc); const mainId = ids.find(id => acc(id).kind === 'main') || ids[0];
-  const rules = distRules(); const carry = S.carry || {};
+  const rules = distRules(); const carry = S.carry || {}; const bal = balances();
   const groups = ids.map(accId => {
-    const base = r2(byAcc[accId].reduce((a, t) => a + t.amount, 0));
-    const rows = rules.map(r => { const c = accId === mainId ? r2(carry[r.id] || 0) : 0; const raw = r2(base * r.pct / 100 + c); return { r, raw, carryIn: c, big: raw >= MIN_META }; });
+    const pendSum = r2(byAcc[accId].reduce((a, t) => a + t.amount, 0));
+    // nunca repartir más de lo que hay de verdad en la cuenta (los gastos ya pagados reducen lo disponible)
+    const avail = r2(Math.max(0, bal[accId] ?? 0));
+    const base = r2(Math.min(pendSum, avail));
+    let rows = rules.map(r => { const c = accId === mainId ? r2(carry[r.id] || 0) : 0; return { r, raw: r2(base * r.pct / 100 + c), carryIn: c }; });
+    // ajusta los centavos de redondeo en la meta prioritaria (o la mayor) para que la suma cuadre exacto
+    const want = r2(Math.min(avail, base + rows.reduce((a, x) => a + x.carryIn, 0)));
+    const pctSum = rules.reduce((a, r) => a + Number(r.pct || 0), 0);
+    const sum = r2(rows.reduce((a, x) => a + x.raw, 0));
+    if (rows.length && (Math.abs(pctSum - 100) < 0.01 || sum > want)) {
+      const k = rows.findIndex(x => x.r.prio) >= 0 ? rows.findIndex(x => x.r.prio) : rows.reduce((m, x, i) => x.raw > rows[m].raw ? i : m, 0);
+      rows[k] = { ...rows[k], raw: r2(Math.max(0, rows[k].raw + want - sum)) };
+    }
+    rows = rows.map(x => ({ ...x, big: x.raw >= MIN_META }));
     const sent = r2(rows.filter(x => x.big).reduce((a, x) => a + x.raw, 0));
-    return { accId, base, rows, n: byAcc[accId].length, free: r2(base - sent) };
+    return { accId, pendSum, avail, base, capped: base < pendSum, rows, n: byAcc[accId].length, free: r2(base - sent), limit: want };
   });
   return { pend, groups, mainId, total: r2(pend.reduce((a, t) => a + t.amount, 0)) };
+}
+/** recalcula en vivo: los montos que editaste quedan fijos y el resto se reparte lo que falta, según su porcentaje */
+export function liveRows(g, edits = {}) {
+  const key = x => `${g.accId}:${x.r.id}`;
+  const big = g.rows.filter(x => x.big);
+  const fixed = big.filter(x => edits[key(x)] && (edits[key(x)].on === false || edits[key(x)].amount !== undefined));
+  const used = r2(fixed.reduce((a, x) => a + (edits[key(x)].on === false ? 0 : num(edits[key(x)].amount)), 0));
+  const loose = big.filter(x => !fixed.includes(x));
+  const weight = loose.reduce((a, x) => a + x.raw, 0);
+  const rest = r2(Math.max(0, g.limit - used));
+  let given = 0;
+  const out = big.map(x => {
+    const e = edits[key(x)];
+    if (fixed.includes(x)) return { x, on: e.on !== false, amount: e.on === false ? 0 : num(e.amount), edited: true };
+    const isLast = x === loose[loose.length - 1];
+    const a = isLast ? r2(Math.max(0, rest - given)) : r2(weight ? rest * x.raw / weight : 0);
+    given = r2(given + a);
+    return { x, on: true, amount: a, edited: false };
+  });
+  const total = r2(out.reduce((a, o) => a + (o.on ? o.amount : 0), 0));
+  return { rows: out, total, free: r2(g.limit - total), over: r2(total - g.avail) };
 }
 /** sel: { [`${accId}:${ruleId}`]: { on, amount } } — devuelve el total movido o un texto de error */
 export function confirmDist(sel) {
   const P = distPlan(); const carry = {}; const moves = [];
+  for (const g of P.groups) {
+    const tot = r2(g.rows.filter(x => x.big).reduce((a, x) => { const v = sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw }; return a + (v.on ? num(v.amount) : 0); }, 0));
+    if (tot > g.avail + 0.004) return { error: `En ${accName(g.accId)} solo hay ${money(g.avail)}: estás repartiendo ${money(tot)}` };
+  }
   for (const g of P.groups) for (const x of g.rows) {
     if (!x.big) { carry[x.r.id] = r2((carry[x.r.id] || 0) + x.raw); continue; }
     const v = sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw };

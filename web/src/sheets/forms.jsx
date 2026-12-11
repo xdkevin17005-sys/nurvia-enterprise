@@ -4,7 +4,7 @@ import { Check, Copy, Trash2, ArrowLeftRight, MessageCircle, Phone, ChevronRight
 import {
   S, uid, num, r2, money, todayISO, fmtDay, fmtDate, acc, accName, project, client, debt, balances, pendingCash, distPlan, confirmDist,
   activeRules, addIncome, deleteTx, clientPending, memberPaid, debtStats, colorFor, initials, sortTx, waLink, PALETTE, save, MIN_META,
-  personalMetas, personalPct, priorityFor, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE,
+  personalMetas, personalPct, priorityFor, liveRows, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE,
 } from '@/core/core.js';
 import { openSheet, closeSheet, toast, go, useData } from '@/lib/app-state.js';
 import { Ico, ACCOUNT_ICONS } from '@/lib/icons.jsx';
@@ -54,46 +54,66 @@ export function PriorityPicker({ onChange }) {
   );
 }
 
-/* ---------- págate primero: plan manual ---------- */
+/* ---------- págate primero: plan que se recalcula en vivo ---------- */
+const fix2 = v => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2);
+function MoneyInput({ value, onChange, label, dim }) {
+  const [txt, setTxt] = useState(null); // mientras escribes, se respeta tu texto; al salir se muestra con 2 decimales
+  return (
+    <span className="money-in" style={dim ? { opacity: 0.45 } : undefined}>
+      <span aria-hidden="true">$</span>
+      <input type="text" inputMode="decimal" value={txt ?? fix2(value)} aria-label={label}
+        onFocus={e => { setTxt(fix2(value)); requestAnimationFrame(() => e.target.select()); }}
+        onChange={e => { const t = e.target.value.replace(/[^0-9.,]/g, ''); setTxt(t); onChange(t); }}
+        onBlur={() => setTxt(null)} />
+    </span>
+  );
+}
 export function DistPlan() {
   useData();
   const P = distPlan();
-  const [sel, setSel] = useState({});
+  const [edits, setEdits] = useState({});
   if (!P.pend.length) return <><SheetHead>Págate primero</SheetHead><Empty e="🎯">No tienes ingresos pendientes de distribuir.</Empty></>;
-  const val = (g, x) => sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw };
-  const upd = (g, x, patch) => setSel(s => ({ ...s, [`${g.accId}:${x.r.id}`]: { ...val(g, x), ...patch } }));
+  const live = Object.fromEntries(P.groups.map(g => [g.accId, liveRows(g, edits)]));
+  const set = (g, x, patch) => setEdits(s => ({ ...s, [`${g.accId}:${x.r.id}`]: { ...s[`${g.accId}:${x.r.id}`], ...patch } }));
+  const over = P.groups.find(g => live[g.accId].over > 0.004);
   const done = () => {
+    const sel = {};
+    for (const g of P.groups) for (const o of live[g.accId].rows) sel[`${g.accId}:${o.x.r.id}`] = { on: o.on, amount: o.amount };
     const r = confirmDist(sel);
     if (r.error) return toast(r.error);
     closeSheet(); toast(`${money(r.total)} distribuidos a tus metas`, true);
   };
   return <>
     <SheetHead><Ico e="🎯" />Págate primero</SheetHead>
-    <p className="muted" style={{ marginTop: -6 }}>Tienes <b className="num">{money(P.total)}</b> de {P.pend.length} {P.pend.length === 1 ? 'ingreso' : 'ingresos'} por distribuir.</p>
-    <ol className="muted small" style={{ paddingLeft: 18, margin: '0 0 16px' }}><li>Ingresa a tu banco y transfiere estos montos a cada meta (mínimo {money(MIN_META)}).</li><li>Luego regresa y selecciona «Confirmar transferencias». Puedes ajustar un monto o desmarcar lo que no transferiste.</li></ol>
-    <PriorityPicker onChange={() => setSel({})} />
+    <p className="muted" style={{ marginTop: -6 }}>Tienes <b className="num">{money(P.groups.reduce((a, g) => a + g.base, 0))}</b> por distribuir.</p>
+    <ol className="muted small" style={{ paddingLeft: 18, margin: '0 0 16px' }}><li>Ingresa a tu banco y transfiere estos montos a cada meta (mínimo {money(MIN_META)}).</li><li>Si cambias un monto, los demás se recalculan para que el total cuadre con tu saldo.</li><li>Luego regresa y selecciona «Confirmar transferencias».</li></ol>
+    <PriorityPicker onChange={() => setEdits({})} />
     {P.groups.map(g => {
-      const a = acc(g.accId);
+      const a = acc(g.accId); const L = live[g.accId];
       return (
         <div className="card" key={g.accId} style={{ marginBottom: 12, padding: 16 }}>
           <h3><Ico e={a.icon} size={17} />Desde {a.name} <span className="num" style={{ marginLeft: 'auto' }}>{money(g.base)}</span></h3>
+          {g.capped && <p className="small" style={{ margin: '-4px 0 8px', color: 'var(--gold)' }}>Ingresos pendientes: {money(g.pendSum)}, pero en {a.name} hay {money(g.avail)} (ya descontados tus gastos). Se reparte solo lo que tienes.</p>}
           {a.kind === 'cash' && <p className="muted small" style={{ margin: '-4px 0 8px' }}>Este dinero está en efectivo: deposítalo en tu banco y luego transfiérelo a cada meta.</p>}
-          {g.rows.map(x => x.big ? (
-            <label className="toggle-row" key={x.r.id}>
-              <input type="checkbox" checked={val(g, x).on} onChange={e => upd(g, x, { on: e.target.checked })} />
-              <div className="grow"><b style={{ fontWeight: 500 }}>{x.r.name}</b> <span className="faint">{x.r.pct}%</span>{x.r.prio && <span className="pill gold" style={{ marginLeft: 6 }}>Prioridad</span>}<div className="muted small">{x.r.personal ? 'Meta personal' : 'Regla fija'}{x.carryIn ? ` · incluye ${money(x.carryIn)} acumulado` : ''}</div></div>
-              <input type="number" inputMode="decimal" step="0.01" min="1" value={val(g, x).amount} onChange={e => upd(g, x, { amount: e.target.value })} aria-label={'Monto para ' + x.r.name} />
+          {L.rows.map(o => (
+            <label className="toggle-row" key={o.x.r.id}>
+              <input type="checkbox" checked={o.on} onChange={e => set(g, o.x, { on: e.target.checked, amount: e.target.checked ? undefined : 0 })} />
+              <div className="grow"><b style={{ fontWeight: 500 }}>{o.x.r.name}</b> <span className="faint">{o.x.r.pct}%</span>{o.x.r.prio && <span className="pill gold" style={{ marginLeft: 6 }}>Prioridad</span>}<div className="muted small">{o.edited ? 'Monto fijado por ti' : o.x.r.personal ? 'Meta personal' : 'Regla fija'}{o.x.carryIn ? ` · incluye ${money(o.x.carryIn)} acumulado` : ''}</div></div>
+              <MoneyInput value={o.amount} dim={!o.on} label={'Monto para ' + o.x.r.name} onChange={t => set(g, o.x, { on: true, amount: t })} />
             </label>
-          ) : (
+          ))}
+          {g.rows.filter(x => !x.big).map(x => (
             <div className="toggle-row" key={x.r.id} style={{ opacity: 0.7, cursor: 'default' }}>
               <div className="grow"><b style={{ fontWeight: 500 }}>{x.r.name}</b> <span className="faint">{x.r.pct}%</span><div className="muted small">Menos de {money(MIN_META)}: se acumula para la próxima</div></div><span className="num">{money(x.raw)}</span>
             </div>
           ))}
-          <div className="row between small" style={{ marginTop: 8 }}><span className="muted">Disponible en {a.name}</span><b className="num pos">{money(g.free)}</b></div>
+          <div className="row between small" style={{ marginTop: 8 }}><span className="muted">A transferir</span><b className="num">{money(L.total)}</b></div>
+          <div className="row between small" style={{ marginTop: 4 }}><span className="muted">{L.over > 0.004 ? 'Te pasas por' : `Queda libre en ${a.name}`}</span><b className={'num ' + (L.over > 0.004 || L.free < -0.004 ? 'neg' : 'pos')}>{money(L.over > 0.004 ? L.over : Math.max(0, L.free))}</b></div>
+          {Object.keys(edits).some(k => k.startsWith(g.accId + ':')) && <button className="btn btn-sm mt" onClick={() => setEdits(s => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(g.accId + ':'))))}>Volver al reparto sugerido</button>}
         </div>
       );
     })}
-    <div className="sheet-foot"><button className="btn" onClick={closeSheet}>Más tarde</button><button className="btn btn-primary" onClick={done}><Check />Confirmar transferencias</button></div>
+    <div className="sheet-foot"><button className="btn" onClick={closeSheet}>Más tarde</button><button className="btn btn-primary" disabled={!!over} onClick={done}><Check />Confirmar transferencias</button></div>
   </>;
 }
 
