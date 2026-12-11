@@ -1,0 +1,1672 @@
+{
+ "global_": [
+  14,
+  79,
+  95
+ ],
+ "seg": {
+  "edad": {
+   "18-24": [
+    14,
+    22,
+    83,
+    93
+   ],
+   "65-79": [
+    20,
+    0,
+    71,
+    98
+   ],
+   "35-49": [
+    16,
+    28,
+    88,
+    95
+   ],
+   "50-64": [
+    15,
+    8,
+    82,
+    94
+   ],
+   "80+": [
+    16,
+    0,
+    65,
+    96
+   ],
+   "25-34": [
+    15,
+    29,
+    89,
+    95
+   ]
+  },
+  "tec": {
+   "media": [
+    39,
+    18,
+    83,
+    94
+   ],
+   "alta": [
+    26,
+    24,
+    89,
+    96
+   ],
+   "baja": [
+    31,
+    0,
+    66,
+    96
+   ]
+  },
+  "eco": {
+   "freelance/variable": [
+    13,
+    17,
+    79,
+    94
+   ],
+   "estudiante sin ingreso fijo": [
+    15,
+    13,
+    84,
+    99
+   ],
+   "jubilado": [
+    23,
+    0,
+    70,
+    98
+   ],
+   "ingreso alto/inversionista": [
+    14,
+    21,
+    76,
+    86
+   ],
+   "sueldo medio": [
+    10,
+    12,
+    80,
+    94
+   ],
+   "sueldo bajo": [
+    14,
+    31,
+    91,
+    99
+   ],
+   "endeudado": [
+    7,
+    6,
+    78,
+    94
+   ]
+  },
+  "cond": {
+   "ninguna": [
+    8,
+    21,
+    76,
+    92
+   ],
+   "baja visión": [
+    9,
+    2,
+    71,
+    94
+   ],
+   "temblor en manos": [
+    8,
+    19,
+    85,
+    98
+   ],
+   "daltonismo": [
+    12,
+    13,
+    83,
+    98
+   ],
+   "quisquilloso": [
+    8,
+    3,
+    73,
+    97
+   ],
+   "apurado": [
+    10,
+    12,
+    78,
+    92
+   ],
+   "desconfía de la tecnología": [
+    10,
+    9,
+    70,
+    96
+   ],
+   "lector de pantalla": [
+    9,
+    8,
+    83,
+    96
+   ],
+   "teléfono pequeño 320px": [
+    4,
+    36,
+    88,
+    92
+   ],
+   "solo usa PC": [
+    7,
+    37,
+    90,
+    97
+   ],
+   "usa el teléfono bajo el sol": [
+    11,
+    10,
+    79,
+    95
+   ]
+  }
+ },
+ "problemas": [
+  [
+   "contraste",
+   "Texto gris y botones con contraste bajo (192 fallos axe)",
+   3,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   65
+  ],
+  [
+   "letra",
+   "Letras de menos de 12 px (28 elementos)",
+   2,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   54
+  ],
+  [
+   "botones",
+   "Botones menores de 44 px (61 → 22; los que quedan miden 36–40 px)",
+   2,
+   "abierto",
+   "parcial",
+   "resuelto",
+   44
+  ],
+  [
+   "scroll",
+   "Inicio se movía de lado en el teléfono",
+   2,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   93
+  ],
+  [
+   "monto",
+   "Al registrar un gasto en el teléfono el teclado no aparecía: escribir no hacía nada",
+   3,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   93
+  ],
+  [
+   "foco",
+   "Al moverse con teclado la barra inferior tapaba la fila",
+   2,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   17
+  ],
+  [
+   "lector",
+   "Encabezados desordenados y roles inválidos",
+   3,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   9
+  ],
+  [
+   "borrar",
+   "Borrar sin pedir confirmación",
+   2,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   100
+  ],
+  [
+   "ajustes",
+   "Ajustes: todo abierto, mucho scroll",
+   1,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   43
+  ],
+  [
+   "movimiento",
+   "Animaciones de números (mareo)",
+   1,
+   "resuelto",
+   "resuelto",
+   "resuelto",
+   38
+  ],
+  [
+   "pasos",
+   "Registrar un gasto toma 5–6 toques",
+   1,
+   "abierto",
+   "parcial",
+   "parcial",
+   24
+  ],
+  [
+   "jerga",
+   "Jerga: «Págate primero», «Patrimonio», «Periodo 5 dic–4 ene», «Entre cuentas», «Ajuste de saldo»",
+   2,
+   "abierto",
+   "parcial",
+   "resuelto",
+   61
+  ],
+  [
+   "semilla",
+   "Usuario nuevo ve la configuración de Kevin: «Banco Guayaquil», «Diezmo», «Claude $23», «Enterprise»",
+   3,
+   "abierto",
+   "resuelto",
+   "resuelto",
+   100
+  ],
+  [
+   "guia",
+   "No hay recorrido de bienvenida; solo la tarjeta «Configuración inicial»",
+   2,
+   "abierto",
+   "abierto",
+   "resuelto",
+   39
+  ],
+  [
+   "iconos",
+   "Íconos de arriba sin texto en el teléfono",
+   1,
+   "abierto",
+   "abierto",
+   "resuelto",
+   46
+  ],
+  [
+   "oscuro",
+   "Solo modo oscuro",
+   1,
+   "abierto",
+   "abierto",
+   "parcial",
+   33
+  ],
+  [
+   "sync",
+   "Sincronizar entre aparatos exige un token de GitHub",
+   2,
+   "abierto",
+   "abierto",
+   "parcial",
+   27
+  ],
+  [
+   "inversion",
+   "No registra inversiones ni varias monedas",
+   2,
+   "abierto",
+   "abierto",
+   "abierto",
+   15
+  ],
+  [
+   "deuda",
+   "No hay plan de pago de deudas (bola de nieve, intereses)",
+   2,
+   "abierto",
+   "abierto",
+   "parcial",
+   7
+  ],
+  [
+   "confianza",
+   "No explica dónde se guardan los datos ni si es seguro",
+   2,
+   "abierto",
+   "parcial",
+   "resuelto",
+   47
+  ]
+ ],
+ "recorrido": [
+  {
+   "id": 1,
+   "perfil": "18-24 · tec media · freelance/variable · ninguna",
+   "choca": [
+    "pasos",
+    "sync"
+   ],
+   "ajustes": [
+    "Ajuste 1 (pasos): Sin cambio: desde Inicio son 4 toques con montos rápidos",
+    "Ajuste 2 (sync): Sincronización marcada como «Opcional»: la app funciona igual sin GitHub. Una sincronización sin token queda pendiente"
+   ],
+   "antes": 35,
+   "ronda1": 87.5,
+   "final": 92.5
+  },
+  {
+   "id": 2,
+   "perfil": "65-79 · tec media · estudiante sin ingreso fijo · baja visión",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [
+    "Ajuste 3 (botones): Segmentos, chips, botones y flechas del mes a 44 px en pantallas táctiles (0 botones pequeños)",
+    "Ajuste 4 (jerga): «Patrimonio total» → «Todo tu dinero»; «Periodo» → «Tu mes» / «Del … al … · mes actual»; «Entre cuentas» → «Entre mis cuentas»; «Ajuste de saldo» → «Corrección de saldo»; «Págate primero» → «Ahorro automático» / «Repartir a tus metas»",
+    "Ajuste 5 (iconos): Textos bajo los íconos de arriba en el teléfono: Buscar, Nube, Informes, Historial, Ajustes",
+    "Ajuste 6 (oscuro): Opción «Letra más grande» en Ajustes → Pantalla (agranda todo 15 %). El modo claro queda pendiente",
+    "Ajuste 7 (confianza): Frase fija en Inicio y en la bienvenida: «Tus datos se guardan solo en este dispositivo. Nadie más los ve.»"
+   ],
+   "antes": 0,
+   "ronda1": 75.0,
+   "final": 97.5
+  },
+  {
+   "id": 3,
+   "perfil": "35-49 · tec media · estudiante sin ingreso fijo · temblor en manos",
+   "choca": [
+    "botones",
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 90.0,
+   "final": 100
+  },
+  {
+   "id": 4,
+   "perfil": "50-64 · tec alta · freelance/variable · daltonismo",
+   "choca": [
+    "pasos"
+   ],
+   "ajustes": [],
+   "antes": 20,
+   "ronda1": 97.5,
+   "final": 97.5
+  },
+  {
+   "id": 5,
+   "perfil": "65-79 · tec baja · jubilado · quisquilloso",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [
+    "Ajuste 8 (guia): Bienvenida guiada de 3 preguntas (banco, cuánto tienes hoy, qué día te pagan), se abre sola la primera vez"
+   ],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 6,
+   "perfil": "80+ · tec baja · jubilado · apurado",
+   "choca": [
+    "botones",
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 62.5,
+   "final": 95.0
+  },
+  {
+   "id": 7,
+   "perfil": "18-24 · tec media · ingreso alto/inversionista · desconfía de la tecnología",
+   "choca": [
+    "guia",
+    "sync",
+    "inversion",
+    "confianza"
+   ],
+   "ajustes": [
+    "Ajuste 9 (inversion): No se hace: inversiones y varias monedas no son el público de NURVIA"
+   ],
+   "antes": 10,
+   "ronda1": 65.0,
+   "final": 85.0
+  },
+  {
+   "id": 8,
+   "perfil": "25-34 · tec baja · freelance/variable · lector de pantalla",
+   "choca": [
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 67.5,
+   "final": 92.5
+  },
+  {
+   "id": 9,
+   "perfil": "35-49 · tec media · ingreso alto/inversionista · teléfono pequeño 320px",
+   "choca": [
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 80,
+   "final": 85.0
+  },
+  {
+   "id": 10,
+   "perfil": "50-64 · tec alta · ingreso alto/inversionista · solo usa PC",
+   "choca": [
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 90,
+   "final": 90
+  },
+  {
+   "id": 11,
+   "perfil": "65-79 · tec media · jubilado · usa el teléfono bajo el sol",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 75.0,
+   "final": 97.5
+  },
+  {
+   "id": 12,
+   "perfil": "80+ · tec baja · jubilado · ninguna",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 13,
+   "perfil": "65-79 · tec media · sueldo medio · baja visión",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "sync",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 92.5
+  },
+  {
+   "id": 14,
+   "perfil": "25-34 · tec alta · ingreso alto/inversionista · temblor en manos",
+   "choca": [
+    "botones",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 85.0,
+   "final": 90
+  },
+  {
+   "id": 15,
+   "perfil": "35-49 · tec alta · freelance/variable · daltonismo",
+   "choca": [
+    "pasos"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 97.5,
+   "final": 97.5
+  },
+  {
+   "id": 16,
+   "perfil": "50-64 · tec baja · ingreso alto/inversionista · quisquilloso",
+   "choca": [
+    "jerga",
+    "guia",
+    "iconos",
+    "sync",
+    "inversion",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 55.0,
+   "final": 85.0
+  },
+  {
+   "id": 17,
+   "perfil": "65-79 · tec media · jubilado · apurado",
+   "choca": [
+    "botones",
+    "pasos",
+    "jerga",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 77.5,
+   "final": 97.5
+  },
+  {
+   "id": 18,
+   "perfil": "80+ · tec baja · jubilado · desconfía de la tecnología",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 19,
+   "perfil": "18-24 · tec baja · freelance/variable · lector de pantalla",
+   "choca": [
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 67.5,
+   "final": 92.5
+  },
+  {
+   "id": 20,
+   "perfil": "25-34 · tec media · ingreso alto/inversionista · teléfono pequeño 320px",
+   "choca": [
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 80,
+   "final": 85.0
+  },
+  {
+   "id": 21,
+   "perfil": "35-49 · tec media · sueldo bajo · solo usa PC",
+   "choca": [],
+   "ajustes": [],
+   "antes": 65,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 22,
+   "perfil": "50-64 · tec media · sueldo medio · usa el teléfono bajo el sol",
+   "choca": [
+    "oscuro",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 10,
+   "ronda1": 85,
+   "final": 92.5
+  },
+  {
+   "id": 23,
+   "perfil": "65-79 · tec baja · jubilado · ninguna",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 24,
+   "perfil": "80+ · tec baja · estudiante sin ingreso fijo · baja visión",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 25,
+   "perfil": "18-24 · tec alta · sueldo bajo · temblor en manos",
+   "choca": [
+    "botones"
+   ],
+   "ajustes": [],
+   "antes": 40,
+   "ronda1": 95.0,
+   "final": 100
+  },
+  {
+   "id": 26,
+   "perfil": "25-34 · tec alta · sueldo bajo · daltonismo",
+   "choca": [],
+   "ajustes": [],
+   "antes": 35,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 27,
+   "perfil": "35-49 · tec media · estudiante sin ingreso fijo · quisquilloso",
+   "choca": [
+    "jerga",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 25,
+   "ronda1": 90.0,
+   "final": 100
+  },
+  {
+   "id": 28,
+   "perfil": "50-64 · tec baja · sueldo medio · apurado",
+   "choca": [
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 67.5,
+   "final": 92.5
+  },
+  {
+   "id": 29,
+   "perfil": "65-79 · tec baja · jubilado · desconfía de la tecnología",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 30,
+   "perfil": "80+ · tec media · jubilado · lector de pantalla",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 75.0,
+   "final": 97.5
+  },
+  {
+   "id": 31,
+   "perfil": "18-24 · tec alta · estudiante sin ingreso fijo · teléfono pequeño 320px",
+   "choca": [
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 40,
+   "ronda1": 95.0,
+   "final": 100
+  },
+  {
+   "id": 32,
+   "perfil": "25-34 · tec alta · ingreso alto/inversionista · solo usa PC",
+   "choca": [
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 55,
+   "ronda1": 90,
+   "final": 90
+  },
+  {
+   "id": 33,
+   "perfil": "35-49 · tec alta · sueldo bajo · usa el teléfono bajo el sol",
+   "choca": [
+    "oscuro"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 95,
+   "final": 97.5
+  },
+  {
+   "id": 34,
+   "perfil": "50-64 · tec media · sueldo bajo · solo usa PC",
+   "choca": [],
+   "ajustes": [],
+   "antes": 40,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 35,
+   "perfil": "65-79 · tec baja · estudiante sin ingreso fijo · baja visión",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 36,
+   "perfil": "80+ · tec baja · estudiante sin ingreso fijo · quisquilloso",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 37,
+   "perfil": "18-24 · tec alta · endeudado · lector de pantalla",
+   "choca": [
+    "jerga",
+    "deuda"
+   ],
+   "ajustes": [
+    "Ajuste 10 (deuda): Tarjeta «Orden sugerido para pagar» en Deudas → Por pagar (vencidas primero, luego de menor a mayor). Sin cálculo de intereses"
+   ],
+   "antes": 5,
+   "ronda1": 85.0,
+   "final": 95.0
+  },
+  {
+   "id": 38,
+   "perfil": "25-34 · tec media · sueldo medio · usa el teléfono bajo el sol",
+   "choca": [
+    "oscuro",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 20,
+   "ronda1": 85,
+   "final": 92.5
+  },
+  {
+   "id": 39,
+   "perfil": "35-49 · tec media · sueldo medio · apurado",
+   "choca": [
+    "pasos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 87.5,
+   "final": 92.5
+  },
+  {
+   "id": 40,
+   "perfil": "50-64 · tec baja · estudiante sin ingreso fijo · lector de pantalla",
+   "choca": [
+    "jerga",
+    "guia",
+    "iconos"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 80.0,
+   "final": 100
+  },
+  {
+   "id": 41,
+   "perfil": "65-79 · tec baja · freelance/variable · daltonismo",
+   "choca": [
+    "botones",
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "sync",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 57.5,
+   "final": 92.5
+  },
+  {
+   "id": 42,
+   "perfil": "80+ · tec baja · sueldo medio · baja visión",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "sync",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 55.0,
+   "final": 92.5
+  },
+  {
+   "id": 43,
+   "perfil": "18-24 · tec alta · freelance/variable · desconfía de la tecnología",
+   "choca": [
+    "pasos",
+    "guia",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 25,
+   "ronda1": 82.5,
+   "final": 97.5
+  },
+  {
+   "id": 44,
+   "perfil": "25-34 · tec alta · sueldo bajo · desconfía de la tecnología",
+   "choca": [
+    "guia",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 85.0,
+   "final": 100
+  },
+  {
+   "id": 45,
+   "perfil": "35-49 · tec alta · endeudado · desconfía de la tecnología",
+   "choca": [
+    "jerga",
+    "guia",
+    "deuda",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 10,
+   "ronda1": 70.0,
+   "final": 95.0
+  },
+  {
+   "id": 46,
+   "perfil": "65-79 · tec alta · freelance/variable · baja visión",
+   "choca": [
+    "botones",
+    "pasos",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 72.5,
+   "final": 95.0
+  },
+  {
+   "id": 47,
+   "perfil": "65-79 · tec media · jubilado · solo usa PC",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 5,
+   "ronda1": 80.0,
+   "final": 100
+  },
+  {
+   "id": 48,
+   "perfil": "80+ · tec baja · jubilado · temblor en manos",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 49,
+   "perfil": "18-24 · tec media · sueldo bajo · solo usa PC",
+   "choca": [],
+   "ajustes": [],
+   "antes": 65,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 50,
+   "perfil": "25-34 · tec alta · freelance/variable · teléfono pequeño 320px",
+   "choca": [
+    "pasos"
+   ],
+   "ajustes": [],
+   "antes": 45,
+   "ronda1": 97.5,
+   "final": 97.5
+  },
+  {
+   "id": 51,
+   "perfil": "35-49 · tec alta · endeudado · usa el teléfono bajo el sol",
+   "choca": [
+    "jerga",
+    "oscuro",
+    "deuda"
+   ],
+   "ajustes": [],
+   "antes": 10,
+   "ronda1": 80.0,
+   "final": 92.5
+  },
+  {
+   "id": 52,
+   "perfil": "50-64 · tec media · sueldo medio · usa el teléfono bajo el sol",
+   "choca": [
+    "oscuro",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 10,
+   "ronda1": 85,
+   "final": 92.5
+  },
+  {
+   "id": 53,
+   "perfil": "65-79 · tec media · jubilado · desconfía de la tecnología",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 54,
+   "perfil": "80+ · tec baja · jubilado · desconfía de la tecnología",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 55,
+   "perfil": "18-24 · tec baja · estudiante sin ingreso fijo · daltonismo",
+   "choca": [
+    "jerga",
+    "guia",
+    "iconos"
+   ],
+   "ajustes": [],
+   "antes": 5,
+   "ronda1": 80.0,
+   "final": 100
+  },
+  {
+   "id": 56,
+   "perfil": "25-34 · tec media · estudiante sin ingreso fijo · apurado",
+   "choca": [
+    "pasos",
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 92.5,
+   "final": 97.5
+  },
+  {
+   "id": 57,
+   "perfil": "35-49 · tec media · estudiante sin ingreso fijo · ninguna",
+   "choca": [
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 40,
+   "ronda1": 95.0,
+   "final": 100
+  },
+  {
+   "id": 58,
+   "perfil": "50-64 · tec media · ingreso alto/inversionista · baja visión",
+   "choca": [
+    "oscuro",
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 75,
+   "final": 82.5
+  },
+  {
+   "id": 59,
+   "perfil": "65-79 · tec media · jubilado · daltonismo",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 80.0,
+   "final": 100
+  },
+  {
+   "id": 60,
+   "perfil": "80+ · tec baja · jubilado · quisquilloso",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 61,
+   "perfil": "18-24 · tec alta · ingreso alto/inversionista · apurado",
+   "choca": [
+    "pasos",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 87.5,
+   "final": 87.5
+  },
+  {
+   "id": 62,
+   "perfil": "25-34 · tec media · estudiante sin ingreso fijo · lector de pantalla",
+   "choca": [
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 15,
+   "ronda1": 95.0,
+   "final": 100
+  },
+  {
+   "id": 63,
+   "perfil": "35-49 · tec alta · sueldo medio · lector de pantalla",
+   "choca": [],
+   "ajustes": [],
+   "antes": 25,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 64,
+   "perfil": "50-64 · tec media · estudiante sin ingreso fijo · temblor en manos",
+   "choca": [
+    "botones",
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 5,
+   "ronda1": 90.0,
+   "final": 100
+  },
+  {
+   "id": 65,
+   "perfil": "65-79 · tec baja · jubilado · quisquilloso",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 66,
+   "perfil": "80+ · tec baja · ingreso alto/inversionista · ninguna",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "sync",
+    "inversion",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 45.0,
+   "final": 82.5
+  },
+  {
+   "id": 67,
+   "perfil": "18-24 · tec media · ingreso alto/inversionista · apurado",
+   "choca": [
+    "pasos",
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 20,
+   "ronda1": 77.5,
+   "final": 82.5
+  },
+  {
+   "id": 68,
+   "perfil": "25-34 · tec media · ingreso alto/inversionista · ninguna",
+   "choca": [
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 80,
+   "final": 85.0
+  },
+  {
+   "id": 69,
+   "perfil": "35-49 · tec alta · sueldo bajo · usa el teléfono bajo el sol",
+   "choca": [
+    "oscuro"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 95,
+   "final": 97.5
+  },
+  {
+   "id": 70,
+   "perfil": "50-64 · tec alta · endeudado · quisquilloso",
+   "choca": [
+    "jerga",
+    "deuda",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 80.0,
+   "final": 95.0
+  },
+  {
+   "id": 71,
+   "perfil": "65-79 · tec baja · sueldo bajo · daltonismo",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 72,
+   "perfil": "80+ · tec baja · sueldo bajo · usa el teléfono bajo el sol",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 73,
+   "perfil": "18-24 · tec media · freelance/variable · daltonismo",
+   "choca": [
+    "pasos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 20,
+   "ronda1": 87.5,
+   "final": 92.5
+  },
+  {
+   "id": 74,
+   "perfil": "25-34 · tec alta · endeudado · daltonismo",
+   "choca": [
+    "jerga",
+    "deuda"
+   ],
+   "ajustes": [],
+   "antes": 15,
+   "ronda1": 85.0,
+   "final": 95.0
+  },
+  {
+   "id": 75,
+   "perfil": "35-49 · tec baja · sueldo medio · apurado",
+   "choca": [
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 5,
+   "ronda1": 67.5,
+   "final": 92.5
+  },
+  {
+   "id": 76,
+   "perfil": "50-64 · tec media · estudiante sin ingreso fijo · quisquilloso",
+   "choca": [
+    "jerga",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 90.0,
+   "final": 100
+  },
+  {
+   "id": 77,
+   "perfil": "65-79 · tec baja · jubilado · solo usa PC",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 78,
+   "perfil": "80+ · tec media · jubilado · apurado",
+   "choca": [
+    "botones",
+    "pasos",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 72.5,
+   "final": 95.0
+  },
+  {
+   "id": 79,
+   "perfil": "65-79 · tec alta · sueldo bajo · baja visión",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 75.0,
+   "final": 97.5
+  },
+  {
+   "id": 80,
+   "perfil": "25-34 · tec media · sueldo bajo · daltonismo",
+   "choca": [],
+   "ajustes": [],
+   "antes": 35,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 81,
+   "perfil": "35-49 · tec media · ingreso alto/inversionista · ninguna",
+   "choca": [
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 30,
+   "ronda1": 80,
+   "final": 85.0
+  },
+  {
+   "id": 82,
+   "perfil": "50-64 · tec media · endeudado · apurado",
+   "choca": [
+    "pasos",
+    "jerga",
+    "deuda"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 82.5,
+   "final": 92.5
+  },
+  {
+   "id": 83,
+   "perfil": "65-79 · tec media · jubilado · usa el teléfono bajo el sol",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 75.0,
+   "final": 97.5
+  },
+  {
+   "id": 84,
+   "perfil": "80+ · tec baja · jubilado · daltonismo",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 85,
+   "perfil": "18-24 · tec media · freelance/variable · desconfía de la tecnología",
+   "choca": [
+    "pasos",
+    "guia",
+    "sync",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 15,
+   "ronda1": 72.5,
+   "final": 92.5
+  },
+  {
+   "id": 86,
+   "perfil": "25-34 · tec alta · sueldo bajo · baja visión",
+   "choca": [
+    "oscuro"
+   ],
+   "ajustes": [],
+   "antes": 20,
+   "ronda1": 95,
+   "final": 97.5
+  },
+  {
+   "id": 87,
+   "perfil": "35-49 · tec alta · sueldo medio · lector de pantalla",
+   "choca": [],
+   "ajustes": [],
+   "antes": 25,
+   "ronda1": 100,
+   "final": 100
+  },
+  {
+   "id": 88,
+   "perfil": "50-64 · tec media · estudiante sin ingreso fijo · temblor en manos",
+   "choca": [
+    "botones",
+    "jerga"
+   ],
+   "ajustes": [],
+   "antes": 5,
+   "ronda1": 90.0,
+   "final": 100
+  },
+  {
+   "id": 89,
+   "perfil": "65-79 · tec baja · jubilado · temblor en manos",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 70.0,
+   "final": 100
+  },
+  {
+   "id": 90,
+   "perfil": "80+ · tec baja · jubilado · usa el teléfono bajo el sol",
+   "choca": [
+    "botones",
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 97.5
+  },
+  {
+   "id": 91,
+   "perfil": "18-24 · tec media · ingreso alto/inversionista · lector de pantalla",
+   "choca": [
+    "sync",
+    "inversion"
+   ],
+   "ajustes": [],
+   "antes": 5,
+   "ronda1": 80,
+   "final": 85.0
+  },
+  {
+   "id": 92,
+   "perfil": "25-34 · tec alta · sueldo bajo · temblor en manos",
+   "choca": [
+    "botones"
+   ],
+   "ajustes": [],
+   "antes": 40,
+   "ronda1": 95.0,
+   "final": 100
+  },
+  {
+   "id": 93,
+   "perfil": "35-49 · tec media · freelance/variable · ninguna",
+   "choca": [
+    "pasos",
+    "sync"
+   ],
+   "ajustes": [],
+   "antes": 35,
+   "ronda1": 87.5,
+   "final": 92.5
+  },
+  {
+   "id": 94,
+   "perfil": "50-64 · tec baja · endeudado · usa el teléfono bajo el sol",
+   "choca": [
+    "jerga",
+    "guia",
+    "iconos",
+    "oscuro",
+    "deuda"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 65.0,
+   "final": 92.5
+  },
+  {
+   "id": 95,
+   "perfil": "65-79 · tec baja · freelance/variable · desconfía de la tecnología",
+   "choca": [
+    "botones",
+    "pasos",
+    "jerga",
+    "guia",
+    "iconos",
+    "sync",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 57.5,
+   "final": 92.5
+  },
+  {
+   "id": 96,
+   "perfil": "80+ · tec alta · jubilado · daltonismo",
+   "choca": [
+    "botones",
+    "jerga",
+    "iconos",
+    "oscuro",
+    "confianza"
+   ],
+   "ajustes": [],
+   "antes": 0,
+   "ronda1": 75.0,
+   "final": 97.5
+  }
+ ],
+ "minimo": {
+  "id": 58,
+  "edad": "50-64",
+  "tec": "media",
+  "eco": "ingreso alto/inversionista",
+  "cond": "baja visión",
+  "nuevo": true,
+  "antes": 0,
+  "ronda1": 75,
+  "final": 82.5
+ },
+ "bajo70": 0
+}

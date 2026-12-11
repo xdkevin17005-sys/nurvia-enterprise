@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { MeshGradient } from '@paper-design/shaders-react';
-import { ArrowRight, ChevronRight, ChevronDown, Check } from 'lucide-react';
+import { ArrowRight, ChevronRight, ChevronDown, Check, Lock } from 'lucide-react';
+import { SY } from '@/core/sync.js';
+import { Bienvenida } from '@/sheets/onboarding.jsx';
 import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, acc, cat, debtStats, clientPending, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
 import { useData, go, openSheet, useMedia } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
@@ -23,6 +25,8 @@ export default function Inicio() {
   useData();
   const reduce = useMedia('(prefers-reduced-motion: reduce)');
   const scrolled = useScrolled();
+  // primera vez: abrir la bienvenida guiada una sola vez
+  useEffect(() => { if (!S.onboarded && S.tx.length === 0) { const t = setTimeout(() => openSheet(() => <Bienvenida />), 600); return () => clearTimeout(t); } }, []);
   const [detail, setDetail] = useState(false);
   const b = balances();
   const total = totalOwn(b);
@@ -58,11 +62,11 @@ export default function Inicio() {
 
   const heroCard = (
     <BlurFade delay={dl()} offset={10} blur="10px" style={{ order: 1 }}>
-      <div className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver movimientos">
+      <div className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver historial">
         <div className="hero-bg">
           <MeshGradient style={{ width: '100%', height: '100%' }} colors={['#000000', '#0a2a66', '#0a84ff', '#1b1464', '#5e5ce6']} distortion={0.7} swirl={0.3} speed={reduce ? 0 : 0.12} />
         </div>
-        <div className="row between"><div className="label">Patrimonio total</div><span className="hero-go">Movimientos <ChevronRight size={15} /></span></div>
+        <div className="row between"><div className="label">Todo tu dinero</div><span className="hero-go">Historial <ChevronRight size={15} /></span></div>
         <div className="total"><MoneyTicker value={neto} id="total" /></div>
         <div className="hero-groups">
           <div className="hg">
@@ -96,7 +100,7 @@ export default function Inicio() {
       <SpotlightCard className="card" style={{ '--spotlight-card-surface': 'rgba(59,130,246,.07)', '--spotlight-card-border': 'rgba(96,165,250,.28)', '--spotlight-card-shadow': 'none' }} spotlightColor="#60a5fa" intensity={0.12}>
         <h2><Ico e="🎯" />Dinero por repartir <span className="end num pos">{money(pend)}</span></h2>
         <p className="muted small" style={{ margin: '-6px 0 14px' }}>Revisa cuánto corresponde a cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
-        <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver distribución</button>
+        <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Repartir ahora</button>
       </SpotlightCard>
     </BlurFade>
   );
@@ -153,7 +157,7 @@ export default function Inicio() {
     <BlurFade delay={dl()} style={{ order: 7 }}>
       <div className="card">
         <h2>Resumen del mes <MonthNav /></h2>
-        <p className="faint small" style={{ margin: '-8px 0 14px' }}>Periodo {periodRange(S.month)}{S.month === ymOf(todayISO()) ? ' · en curso' : ''}</p>
+        <p className="faint small" style={{ margin: '-8px 0 14px' }}>Del {periodRange(S.month).replace(' – ', ' al ')}{S.month === ymOf(todayISO()) ? ' · mes actual' : ''}</p>
         <div className="kpis">
           <div className="kpi"><span>Entró</span><b className="num pos">{money(m.incomeA)}</b></div>
           <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(m.dist)}</b><small className="faint">{pctOf(m.dist)}% de lo que entró</small></div>
@@ -167,7 +171,7 @@ export default function Inicio() {
         {detail && <div style={{ marginTop: 8 }}>
           <div className="flow-line"><span className="lbl">Ingresos</span><span className="num pos">{money(m.incomeA)}</span></div>
           {Object.entries(m.byType).map(([k, v]) => <div className="flow-line sub" key={k}><span className="lbl">{typeNames[k] || SRC_TYPES[k]?.name || k}</span><span className="num">{money(v)}</span></div>)}
-          <div className="flow-line total"><span className="lbl">Págate primero</span><span className="num">-{money(m.dist)}</span></div>
+          <div className="flow-line total"><span className="lbl">Ahorro automático a tus metas</span><span className="num">-{money(m.dist)}</span></div>
           {m.byRule.filter(r => r.pct > 0 || r.amount > 0).map(r => <div className="flow-line sub" key={r.id}><span className="lbl"><i className="dot" style={{ background: acc(r.accountId)?.color || '#888' }} />{r.name} <span className="faint">{r.pct}%</span></span><span className="num">{money(r.amount)}</span></div>)}
           <div className="flow-line total"><span className="lbl">Gastos</span><span className="num">-{money(m.expTotal)}</span></div>
           {m.byGroup.map(g => <div className="flow-line sub" key={g.g}><span className="lbl"><i className="dot" style={{ background: g.color }} />{g.name}</span><span className="num">{money(g.amount)}</span></div>)}
@@ -181,20 +185,21 @@ export default function Inicio() {
   return (
     <div className="page">
       <div className={'home-head ' + (scrolled ? 'stuck' : '')}>
-        <div className="home-title"><p className="eyebrow">Periodo {periodRange(S.month)}</p><h1>Resumen financiero</h1></div>
+        <div className="home-title"><p className="eyebrow">Tu mes: {periodRange(S.month)}</p><h1>Resumen financiero</h1></div>
         <InlineSearch compact={scrolled} />
       </div>
       {S.tx.length === 0 && (
         <div className="card" style={{ marginBottom: 14 }}>
-          <h2>Configuración inicial</h2>
-          <p className="muted" style={{ margin: '0 0 14px' }}>Registra el saldo actual de cada cuenta para que coincida con tu banco.</p>
-          <button className="btn btn-primary" onClick={() => go('cuentas')}>Registrar saldos</button>
+          <h2>Empecemos</h2>
+          <p className="muted" style={{ margin: '0 0 14px' }}>3 preguntas y la app queda lista con tu dinero de hoy. Toma un minuto.</p>
+          <button className="btn btn-primary" onClick={() => openSheet(() => <Bienvenida />)}>Empezar</button>
         </div>
       )}
       <div className="home">
         <div className="home-col">{heroCard}{quickCard}{distCard}{owesCard}{monthCard}</div>
         <div className="home-col">{fixedCard}{metasCard}</div>
       </div>
+      <p className="privacy-note"><Lock size={13} />{SY ? 'Tus datos están en este dispositivo y en tu copia privada.' : 'Tus datos se guardan solo en este dispositivo. Nadie más los ve.'}</p>
     </div>
   );
 }

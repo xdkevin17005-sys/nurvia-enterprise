@@ -362,10 +362,10 @@ export function txInfo(t) {
     const c = cat(t.categoryId); ico = c?.icon || '🧾'; title = c?.name || 'Gasto';
     sub = `${GROUPS[c?.group]?.name || 'Gasto'} · ${accName(t.from)}`; amt = '-' + money(t.amount); tone = 'neg';
   } else if (t.type === 'transfer') {
-    ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Págate primero') : 'Movimiento entre cuentas';
+    ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Ahorro automático') : 'Movimiento entre cuentas';
     sub = `${accName(t.from)} → ${accName(t.to)}`; amt = money(t.amount);
   } else if (t.type === 'adjust') {
-    ico = '✏️'; title = 'Ajuste de saldo'; sub = accName(t.to); amt = (t.amount >= 0 ? '+' : '') + money(t.amount); tone = t.amount >= 0 ? 'pos' : 'neg';
+    ico = '✏️'; title = t.note === 'Saldo inicial' ? 'Saldo inicial' : 'Corrección de saldo'; sub = accName(t.to); amt = (t.amount >= 0 ? '+' : '') + money(t.amount); tone = t.amount >= 0 ? 'pos' : 'neg';
   } else if (t.type === 'debt_in' || t.type === 'debt_out') {
     const d = debt(t.debtId); ico = '🤝';
     title = d ? `${d.person}${d.concept ? ' · ' + d.concept : ''}` : 'Deuda';

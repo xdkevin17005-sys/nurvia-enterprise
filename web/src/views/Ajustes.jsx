@@ -39,6 +39,8 @@ export default function Ajustes() {
   const fileRef = useRef(null);
   const [repo, setRepo] = useState('xdkevin17005-sys/nurvia-data');
   const [token, setToken] = useState('');
+  const [big, setBig] = useState(() => document.documentElement.classList.contains('big'));
+  const toggleBig = () => { const v = !big; document.documentElement.classList.toggle('big', v); localStorage.setItem('nurvia-big', v ? '1' : '0'); setBig(v); };
   const totalPct = S.rules.filter(r => r.on).reduce((a, r) => a + Number(r.pct || 0), 0);
   const AccSel = ({ value, onChange }) => <select value={value} onChange={e => onChange(e.target.value)} aria-label="Cuenta">{S.accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>;
   const set = (item, k, v) => {
@@ -73,7 +75,7 @@ export default function Ajustes() {
       <div className="page-head"><div><h1>Ajustes</h1><p>Toca una sección para abrirla</p></div></div>
       <h2 className="sr-only">Secciones de ajustes</h2>
       <BlurFade><Accordion type="single" collapsible className="acc-list">
-        <Section id="reglas" ico="🎯" title="Págate primero" summary={`${totalPct}% en reglas fijas · ${fixedOn.map(r => r.name).join(', ') || 'sin reglas'}`}>
+        <Section id="reglas" ico="🎯" title="Ahorro automático (págate primero)" summary={`${totalPct}% en reglas fijas · ${fixedOn.map(r => r.name).join(', ') || 'sin reglas'}`}>
           <p className="muted small" style={{ marginTop: 0 }}>Cada vez que recibes dinero, la app sugiere enviar estos porcentajes a tus metas. Lo que sobra hasta el 100% se reparte entre tus metas personales según la prioridad del mes. <span className={'pill ' + (totalPct > 100 ? 'red' : 'green')}>{totalPct}% del ingreso</span></p>
           {S.rules.map((r, i) => (
             <div className="set-row" key={r.id}>
@@ -127,6 +129,10 @@ export default function Ajustes() {
           <button className="btn btn-sm" onClick={() => { S.fixedExp.push({ id: uid(), name: 'Nuevo gasto fijo', amount: 0, categoryId: 'c-servicios', day: S.cutDay }); save(); }}><Plus />Gasto fijo</button>
         </Section>
 
+        <Section id="pantalla" ico="🔠" title="Pantalla" summary={big ? 'Letra grande' : 'Letra normal'}>
+          <label className="switch-row"><span><b>Letra más grande</b><small>Agranda textos y botones en toda la app</small></span>
+            <input type="checkbox" role="switch" checked={big} onChange={toggleBig} /></label>
+        </Section>
         <Section id="mes" ico="🗓️" title="Inicio de mes" summary={`Tu mes empieza el día ${S.cutDay}`}>
           <p className="muted small" style={{ marginTop: 0 }}>{S.cutDay === 1 ? <>Tu mes va del 1 al último día del mes, como el calendario. Si te pagan otro día (por ejemplo el 15), pon ese número aquí.</> : <>El mes empieza el día <b>{S.cutDay}</b>: por ejemplo, del {S.cutDay} de diciembre al {S.cutDay - 1} de enero cuenta como diciembre.</>} Ese día Inicio comienza desde cero y el mes anterior queda disponible en Informes.</p>
           <label className="field" style={{ maxWidth: 140 }}><span>Día de inicio</span>
@@ -138,7 +144,7 @@ export default function Ajustes() {
             <p className="muted small" style={{ marginTop: 0 }}>Guardando en <b>{SY.repo}</b> (privado). Última vez: {SY.last ? new Date(SY.last).toLocaleString('es-EC') : 'nunca'}. Cada cambio se sube solo y al abrir la app se baja lo nuevo de tus otros dispositivos.</p>
             <div className="row wrap"><button className="btn btn-sm btn-primary" onClick={() => syncNow(true)}><RefreshCw />Sincronizar ahora</button><button className="btn btn-sm" onClick={() => { if (confirm('¿Desconectar la sincronización en este dispositivo? Tus datos se quedan aquí.')) disconnectSync(); }}>Desconectar</button></div>
           </> : <>
-            <p className="muted small" style={{ marginTop: 0 }}>Sincroniza tu teléfono, tu computadora y Claude con los mismos datos. Se guardan en un repositorio privado de tu GitHub.</p>
+            <p className="muted small" style={{ marginTop: 0 }}><b>Opcional.</b> Sin esto la app funciona igual y todo queda guardado en este dispositivo. Actívalo solo si quieres ver los mismos datos en tu teléfono y tu computadora; requiere una cuenta de GitHub.</p>
             <ol className="muted small" style={{ paddingLeft: 18, margin: '6px 0 14px' }}>
               <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crear token de GitHub</a>.</li>
               <li>Nombre NURVIA, vencimiento 1 año, Only select repositories, nurvia-data.</li>

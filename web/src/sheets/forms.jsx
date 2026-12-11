@@ -25,7 +25,7 @@ export function TxDetail({ id }) {
     <SheetHead>Movimiento</SheetHead>
     <div className="tx-list"><TxRow t={t} /></div>
     <p className="muted small">{fmtDay(t.date)}{t.note ? ' · ' + t.note : ''}</p>
-    {kids.length > 0 && <><div className="group-label">Págate primero aplicado</div><div className="tx-list">{kids.map(k => <TxRow key={k.id} t={k} />)}</div></>}
+    {kids.length > 0 && <><div className="group-label">Ahorro automático aplicado</div><div className="tx-list">{kids.map(k => <TxRow key={k.id} t={k} />)}</div></>}
     {t.parent && <p className="faint small">Este movimiento se generó a partir de un ingreso. Si eliminas el ingreso, también se eliminará.</p>}
     <div className="sheet-foot"><button className="btn btn-danger" onClick={del}><Trash2 />Eliminar{kids.length ? ' con su reparto' : ''}</button></div>
   </>;
@@ -73,7 +73,7 @@ export function DistPlan() {
   useData();
   const P = distPlan();
   const [edits, setEdits] = useState({});
-  if (!P.pend.length) return <><SheetHead>Págate primero</SheetHead><Empty e="🎯">No tienes ingresos pendientes de distribuir.</Empty></>;
+  if (!P.pend.length) return <><SheetHead>Repartir a tus metas</SheetHead><Empty e="🎯">No tienes dinero pendiente de repartir.</Empty></>;
   const live = Object.fromEntries(P.groups.map(g => [g.accId, liveRows(g, edits)]));
   const set = (g, x, patch) => setEdits(s => ({ ...s, [`${g.accId}:${x.r.id}`]: { ...s[`${g.accId}:${x.r.id}`], ...patch } }));
   const over = P.groups.find(g => live[g.accId].over > 0.004);
@@ -82,11 +82,11 @@ export function DistPlan() {
     for (const g of P.groups) for (const o of live[g.accId].rows) sel[`${g.accId}:${o.x.r.id}`] = { on: o.on, amount: o.amount };
     const r = confirmDist(sel);
     if (r.error) return toast(r.error);
-    closeSheet(); toast(`${money(r.total)} distribuidos a tus metas`, true);
+    closeSheet(); toast(`${money(r.total)} repartidos a tus metas`, true);
   };
   return <>
-    <SheetHead><Ico e="🎯" />Págate primero</SheetHead>
-    <p className="muted" style={{ marginTop: -6 }}>Tienes <b className="num">{money(P.groups.reduce((a, g) => a + g.base, 0))}</b> por distribuir.</p>
+    <SheetHead><Ico e="🎯" />Repartir a tus metas</SheetHead>
+    <p className="muted" style={{ marginTop: -6 }}>Tienes <b className="num">{money(P.groups.reduce((a, g) => a + g.base, 0))}</b> por repartir.</p>
     <ol className="muted small" style={{ paddingLeft: 18, margin: '0 0 16px' }}><li>Ingresa a tu banco y transfiere estos montos a cada meta (mínimo {money(MIN_META)}).</li><li>Si cambias un porcentaje, los demás se recalculan para que todo sume 100% de tu saldo. Lo que dé menos de {money(MIN_META)} se reparte entre las demás metas.</li><li>Luego regresa y selecciona «Confirmar transferencias».</li></ol>
     <PriorityPicker onChange={() => setEdits({})} />
     {P.groups.map(g => {
@@ -180,7 +180,7 @@ export function AccountForm({ id }) {
       <div className="card" style={{ marginBottom: 16, padding: 16 }}>
         <div className="muted small">Saldo</div>
         <div className="num" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}>{money(b[a0.id])}</div>
-        {pend > 0 && <button className="btn btn-sm btn-blue mt" onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Distribuir {money(pend)} sin repartir</button>}
+        {pend > 0 && <button className="btn btn-sm btn-blue mt" onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Repartir {money(pend)}</button>}
         <div className="row wrap mt">
           <button className="btn btn-sm btn-primary" onClick={() => startWizard('transfer', { to: a0.id, _toTouched: true })}><ArrowLeftRight />Transferir aquí</button>
           <button className="btn btn-sm" onClick={() => startWizard('transfer', { from: a0.id })}>Retirar de aquí</button>
@@ -441,7 +441,7 @@ export function DebtDetail({ id }) {
           <label className="field"><span>Fecha</span><input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
         </div>
         <label className="field"><span>{debo ? 'Sale de' : 'Entra a'}</span><select value={accId} onChange={e => setAccId(e.target.value)}><AccOptions /><option value="">Sin movimiento de dinero</option></select></label>
-        {d.job && <p className="faint small" style={{ margin: '0 0 10px' }}>Se registra como ingreso y pasa a «Por distribuir».</p>}
+        {d.job && <p className="faint small" style={{ margin: '0 0 10px' }}>Se registra como ingreso y pasa a «Dinero por repartir».</p>}
         <button className="btn btn-primary btn-block" onClick={pay}><Check />Registrar pago</button>
       </div>
     ) : <div className="card"><Empty e="✅">Deuda saldada</Empty></div>}

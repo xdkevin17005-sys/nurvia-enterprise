@@ -260,6 +260,15 @@ export function Deudas() {
         {projTotal > 0 && <div className="muted small">{money(totalLeft)} en préstamos · {money(projTotal)} pendiente de proyectos</div>}
       </div>
       {tab === 'medeben' && <div style={{ marginBottom: 14 }}><ReminderCard generic={GENERIC_REMINDER} /></div>}
+      {tab === 'debo' && (() => {
+        const open = list.filter(x => !x.st.done && x.st.left > 0).sort((x, y) => (y.st.overdue - x.st.overdue) || (x.st.left - y.st.left));
+        if (open.length < 2) return null;
+        return <div className="card plan-card" style={{ marginBottom: 14 }}>
+          <h2>Orden sugerido para pagar</h2>
+          <p className="muted small" style={{ margin: '-6px 0 12px' }}>Primero las vencidas y luego de la más pequeña a la más grande. Cerrar deudas rápido da impulso para seguir (método bola de nieve).</p>
+          <ol className="plan-list">{open.map(({ d, st }) => <li key={d.id}><span>{d.person}{st.overdue ? <span className="pill red" style={{ marginLeft: 6 }}>Vencida</span> : null}</span><b className="num">{money(st.left)}</b></li>)}</ol>
+        </div>;
+      })()}
       {list.length ? <div className="cards">{list.map(({ d, st }, i) => (
         <BlurFade key={d.id} delay={0.03 * i}>
           <div className="card tap" style={st.done ? { opacity: 0.6 } : undefined} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>
@@ -370,7 +379,7 @@ export function Movimientos() {
   for (const t of list) { if (t.date !== day) { day = t.date; out.push(<div className="day-head" key={'d' + day}>{fmtDay(day)}</div>); } out.push(<TxRow key={t.id} t={t} />); }
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Movimientos</h1><p>Cómo se mueve tu dinero</p></div><MonthNav /></div>
+      <div className="page-head"><div><h1>Historial</h1><p>Todo lo que entra y sale de tu dinero</p></div><MonthNav /></div>
       <div className="mv-charts">
         <BlurFade><div className="card">
           <h2>Tu dinero <span className="range-chips">{[['mes', 'Mes'], ['3m', '3 meses'], ['6m', '6 meses']].map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}</span></h2>
@@ -383,7 +392,7 @@ export function Movimientos() {
       </div>
       <BlurFade delay={0.08}><div className="card">
         <div className="row between wrap" style={{ marginBottom: 10 }}>
-          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Entre cuentas']]} />
+          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Entre mis cuentas']]} />
         </div>
         <div className="mv-totals"><span>Entró <b className="num pos">{money(inc)}</b></span><span>Salió <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>
         <div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos de este tipo en este mes.</Empty>}</div>

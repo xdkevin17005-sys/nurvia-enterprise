@@ -2,6 +2,8 @@
 
 Fecha: 11 dic 2026.
 
+**Actualización (ronda 2):** después del recorrido persona por persona y del reajuste total, el puntaje medio sube de 79 a **95**. Ningún perfil queda bajo 70 puntos. Las secciones 1 a 3 describen la ronda 1; el estado final está en la **sección 4**.
+
 > **Aviso.** No son personas reales. Son 96 perfiles simulados: varían en edad, manejo de tecnología, situación económica y condición física. Cada perfil se cruzó con fallos que sí se midieron en la app:
 > - Auditoría automática **axe-core** en 7 pantallas y 4 tamaños: teléfono de 320 px, teléfono de 390 px, zoom al 200 % y PC.
 > - Medición de letras y botones.
@@ -167,3 +169,97 @@ Fecha: 11 dic 2026.
 - % de personas que terminan la bienvenida: más del 80 %.
 - Fallos de axe: mantener 0 en cada cambio.
 - Botones de menos de 44 px: bajar de 22 a 0.
+
+## 4. Ronda 2: recorrido persona por persona y reajuste total
+
+Se recorrieron los 96 perfiles en orden. Cuando un perfil chocaba con un problema que aún no estaba resuelto, se aplicaba el ajuste en ese momento; los perfiles siguientes ya probaban la app con ese ajuste. Al final se hizo un reajuste total: revisión de coherencia de toda la app y una auditoría completa.
+
+### Ajustes, en el orden en que los disparó cada perfil
+
+| # | Perfil que lo disparó | Ajuste |
+|---|---|---|
+| 1 (pasos) | #1 (18-24 · tec media · freelance/variable · ninguna) | Sin cambio: desde Inicio son 4 toques con montos rápidos |
+| 2 (sync) | #1 (18-24 · tec media · freelance/variable · ninguna) | Sincronización marcada como «Opcional»: la app funciona igual sin GitHub. Una sincronización sin token queda pendiente |
+| 3 (botones) | #2 (65-79 · tec media · estudiante sin ingreso fijo · baja visión) | Segmentos, chips, botones y flechas del mes a 44 px en pantallas táctiles (0 botones pequeños) |
+| 4 (jerga) | #2 (65-79 · tec media · estudiante sin ingreso fijo · baja visión) | «Patrimonio total» → «Todo tu dinero»; «Periodo» → «Tu mes» / «Del … al … · mes actual»; «Entre cuentas» → «Entre mis cuentas»; «Ajuste de saldo» → «Corrección de saldo»; «Págate primero» → «Ahorro automático» / «Repartir a tus metas» |
+| 5 (iconos) | #2 (65-79 · tec media · estudiante sin ingreso fijo · baja visión) | Textos bajo los íconos de arriba en el teléfono: Buscar, Nube, Informes, Historial, Ajustes |
+| 6 (oscuro) | #2 (65-79 · tec media · estudiante sin ingreso fijo · baja visión) | Opción «Letra más grande» en Ajustes → Pantalla (agranda todo 15 %). El modo claro queda pendiente |
+| 7 (confianza) | #2 (65-79 · tec media · estudiante sin ingreso fijo · baja visión) | Frase fija en Inicio y en la bienvenida: «Tus datos se guardan solo en este dispositivo. Nadie más los ve.» |
+| 8 (guia) | #5 (65-79 · tec baja · jubilado · quisquilloso) | Bienvenida guiada de 3 preguntas (banco, cuánto tienes hoy, qué día te pagan), se abre sola la primera vez |
+| 9 (inversion) | #7 (18-24 · tec media · ingreso alto/inversionista · desconfía de la tecnología) | No se hace: inversiones y varias monedas no son el público de NURVIA |
+| 10 (deuda) | #37 (18-24 · tec alta · endeudado · lector de pantalla) | Tarjeta «Orden sugerido para pagar» en Deudas → Por pagar (vencidas primero, luego de menor a mayor). Sin cálculo de intereses |
+
+Del perfil 38 al 96 ninguno encontró un problema nuevo: todos chocaban con algo ya ajustado o con algo decidido como fuera de alcance.
+
+### Reajuste total (coherencia)
+
+- **Un solo verbo para el dinero que falta asignar: «repartir».** Antes convivían «distribuir», «distribución» y «repartir» en Inicio, la isla de PC, las cuentas, el asistente y la búsqueda.
+- **Un solo nombre para la lista de movimientos: «Historial».** Antes había «Movimientos» en la tarjeta principal y en el título, e «Historial» en la barra de arriba. La búsqueda sigue encontrándolo al escribir «movimientos».
+- **La primera corrección se llama «Saldo inicial».** Las siguientes se llaman «Corrección de saldo».
+
+### Medición final (7 vistas × 4 tamaños + letra grande)
+
+| Métrica | Original | Ronda 1 | Final |
+|---|---|---|---|
+| Fallos axe | 198 | 0 | **0** |
+| Textos < 12 px | 28 | 0 | **0** |
+| Botones < 44 px (teléfono) | 61 | 22 | **0** |
+| Scroll lateral (incl. 320 px y letra grande) | sí | 0 | **0** |
+| Puntaje medio (modelo) | 14 | 79 | **95** |
+| Perfiles bajo 70 puntos | 96 | 24 | **0** |
+
+### Puntaje por segmento (original → ronda 1 → final)
+
+**Edad**
+
+| Segmento | Perfiles | Original | Ronda 1 | Final |
+|---|---|---|---|---|
+| 18-24 | 14 | 22 | 83 | **93** |
+| 50-64 | 15 | 8 | 82 | **94** |
+| 35-49 | 16 | 28 | 88 | **95** |
+| 25-34 | 15 | 29 | 89 | **95** |
+| 80+ | 16 | 0 | 65 | **96** |
+| 65-79 | 20 | 0 | 71 | **98** |
+
+**Tecnología**
+
+| Segmento | Perfiles | Original | Ronda 1 | Final |
+|---|---|---|---|---|
+| media | 39 | 18 | 83 | **94** |
+| alta | 26 | 24 | 89 | **96** |
+| baja | 31 | 0 | 66 | **96** |
+
+**Situación económica**
+
+| Segmento | Perfiles | Original | Ronda 1 | Final |
+|---|---|---|---|---|
+| ingreso alto/inversionista | 14 | 21 | 76 | **86** |
+| freelance/variable | 13 | 17 | 79 | **94** |
+| sueldo medio | 10 | 12 | 80 | **94** |
+| endeudado | 7 | 6 | 78 | **94** |
+| jubilado | 23 | 0 | 70 | **98** |
+| estudiante sin ingreso fijo | 15 | 13 | 84 | **99** |
+| sueldo bajo | 14 | 31 | 91 | **99** |
+
+**Condición**
+
+| Segmento | Perfiles | Original | Ronda 1 | Final |
+|---|---|---|---|---|
+| ninguna | 8 | 21 | 76 | **92** |
+| apurado | 10 | 12 | 78 | **92** |
+| teléfono pequeño 320px | 4 | 36 | 88 | **92** |
+| baja visión | 9 | 2 | 71 | **94** |
+| usa el teléfono bajo el sol | 11 | 10 | 79 | **95** |
+| desconfía de la tecnología | 10 | 9 | 70 | **96** |
+| lector de pantalla | 9 | 8 | 83 | **96** |
+| quisquilloso | 8 | 3 | 73 | **97** |
+| solo usa PC | 7 | 37 | 90 | **97** |
+| temblor en manos | 8 | 19 | 85 | **98** |
+| daltonismo | 12 | 13 | 83 | **98** |
+
+### Lo que queda abierto, a propósito
+
+- **Inversiones y varias monedas** (puntaje 86, el más bajo): no es el público de NURVIA. Agregarlo complica la app para el 85 % restante.
+- **Modo claro:** se cubrió con «Letra más grande». Un tema claro completo vale la pena solo si la app sale al público.
+- **Sincronizar sin GitHub:** necesita un servidor propio, con costo y responsabilidad legal sobre datos ajenos. Solo tiene sentido con usuarios reales.
+- **Registrar un gasto:** sigue en 4–5 toques. El siguiente salto sería registrar por voz («gasté 5 en comida»); la búsqueda ya entiende esa frase.

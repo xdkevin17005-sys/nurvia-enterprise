@@ -865,3 +865,42 @@ select option { background: #2c2c2e; }
 .side-search kbd, kbd { color: #c7c7cc; }
 /* que el foco de teclado nunca quede tapado por la barra inferior o el buscador fijo (WCAG 2.4.11) */
 html { scroll-padding-top: 84px; scroll-padding-bottom: 112px; }
+
+/* ===== v5: ajustes por persona ===== */
+/* textos bajo los íconos de arriba (personas mayores / poca tecnología) */
+.ib-lbl { display: none; }
+@media (max-width: 899px) {
+  .topbar-actions { gap: 0; }
+  .topbar .icon-btn { width: auto; min-width: 46px; height: 48px; flex-direction: column; gap: 2px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: center; }
+  .topbar .icon-btn svg { width: 20px; height: 20px; }
+  .ib-lbl { display: block; font-size: 12px; line-height: 1; color: var(--text-2); font-weight: 500; }
+}
+@media (max-width: 419px) { .topbar .brand-name { display: none; } }
+/* botones táctiles de 44 px en pantallas táctiles */
+@media (pointer: coarse), (max-width: 899px) {
+  .seg button { height: 40px; }
+  .seg { padding: 2px; }
+  .chip, .btn-sm, .range-chips button { min-height: 44px; }
+  .range-chips button { padding: 0 12px; }
+}
+/* letra grande */
+html.big body { zoom: 1.15; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; cursor: pointer; }
+.switch-row span { display: grid; gap: 2px; } .switch-row small { color: var(--text-2); font-size: 13px; }
+.switch-row input { appearance: none; width: 51px; height: 31px; border-radius: 99px; background: rgba(120,120,128,.32); position: relative; flex: none; transition: background .2s; cursor: pointer; }
+.switch-row input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 99px; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.15); transition: transform .2s; }
+.switch-row input:checked { background: #30d158; } .switch-row input:checked::after { transform: translateX(20px); }
+.switch-row input:focus-visible { outline: 2px solid #409cff; outline-offset: 2px; }
+/* privacidad visible */
+.privacy-note, .onb-privacy { display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-2); font-size: 13px; margin: 18px 0 8px; text-align: center; }
+/* bienvenida */
+.onb-steps { display: flex; gap: 6px; margin: -4px 0 16px; } .onb-steps i { flex: 1; height: 4px; border-radius: 99px; background: rgba(120,120,128,.32); } .onb-steps i.on { background: #0a84ff; }
+.lead { font-size: 17px; line-height: 1.4; margin: 0 0 14px; color: var(--text); }
+/* plan de deudas */
+.plan-list { margin: 0; padding-left: 22px; display: grid; gap: 8px; } .plan-list li { padding-left: 4px; } .plan-list li::marker { color: var(--text-2); font-weight: 600; }
+.plan-list li { display: list-item; } .plan-list li > span, .plan-list li > b { display: inline; } .plan-list li > b { float: right; }
+@media (pointer: coarse), (max-width: 899px) {
+  .seg button { height: 44px; }
+  .btn { min-height: 44px; }
+  .month-nav button { width: 44px; min-width: 44px; }
+}

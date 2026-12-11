@@ -70,11 +70,11 @@ function TopBar() {
     <header className="topbar">
       <Brand />
       <div className="topbar-actions">
-        <button className="icon-btn" onClick={openPalette} aria-label="Buscar"><Search /></button>
+        <button className="icon-btn" onClick={openPalette} aria-label="Buscar"><Search /><span className="ib-lbl">Buscar</span></button>
         <SyncButton />
-        <button className="icon-btn" onClick={() => go('informes')} aria-label="Informes"><ChartColumn /></button>
-        <button className="icon-btn" onClick={() => go('movimientos')} aria-label="Movimientos"><List /></button>
-        <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><Settings /></button>
+        <button className="icon-btn" onClick={() => go('informes')} aria-label="Informes"><ChartColumn /><span className="ib-lbl">Informes</span></button>
+        <button className="icon-btn" onClick={() => go('movimientos')} aria-label="Historial"><List /><span className="ib-lbl">Historial</span></button>
+        <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><Settings /><span className="ib-lbl">Ajustes</span></button>
       </div>
     </header>
   );
@@ -84,12 +84,13 @@ function SyncButton() {
   const color = { ok: 'var(--pos)', busy: 'var(--warn)', err: 'var(--neg)' }[syncState];
   return (
     <button className="icon-btn" onClick={() => (SY ? syncNow(true) : go('ajustes'))} aria-label="Sincronización" style={color ? { color } : undefined}>
-      {syncState === 'busy' ? <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }} style={{ display: 'grid' }}><RefreshCw /></motion.span> : <Cloud />}
+      {syncState === 'busy' ? <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }} style={{ display: 'grid' }}><RefreshCw /></motion.span> : <Cloud />}<span className="ib-lbl">Nube</span>
     </button>
   );
 }
 
 /* Isla flotante en PC: compacta, se expande al pasar el ratón y muestra los avisos. */
+if (localStorage.getItem('nurvia-big') === '1') document.documentElement.classList.add('big');
 const SYNC_TXT = { off: 'Guardado en este dispositivo', idle: 'Sincronizado', ok: 'Sincronizado', busy: 'Sincronizando', err: 'Error al sincronizar' };
 function Island() {
   useData();
@@ -113,12 +114,12 @@ function Island() {
             <motion.div key="c" className="isl-compact" initial={{ opacity: 0, filter: 'blur(6px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, filter: 'blur(6px)' }} transition={SPRING}>
               <span className={'isl-dot ' + (syncState === 'idle' ? 'ok' : syncState)} />
               <span className="num" style={{ fontWeight: 500 }}>{money(total)}</span>
-              {pend > 0 ? <span className="pill gold" style={{ height: 20 }}>{money(pend)} por distribuir</span> : <span className="faint">{SYNC_TXT[syncState]}</span>}
+              {pend > 0 ? <span className="pill gold" style={{ height: 20 }}>{money(pend)} por repartir</span> : <span className="faint">{SYNC_TXT[syncState]}</span>}
             </motion.div>
           )}
           {mode === 'open' && (
             <motion.div key="o" className="isl-expanded" initial={{ opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, filter: 'blur(8px)' }} transition={SPRING}>
-              <div className="row between small"><span className="faint">Patrimonio total</span><span className="row" style={{ gap: 6 }}><span className={'isl-dot ' + (syncState === 'idle' ? 'ok' : syncState)} /><span className="faint">{SYNC_TXT[syncState]}</span></span></div>
+              <div className="row between small"><span className="faint">Todo tu dinero</span><span className="row" style={{ gap: 6 }}><span className={'isl-dot ' + (syncState === 'idle' ? 'ok' : syncState)} /><span className="faint">{SYNC_TXT[syncState]}</span></span></div>
               <div className="isl-grid">
                 <div><b className="num">{money(total)}</b><span>Total</span></div>
                 <div><b className="num">{money(b.principal ?? 0)}</b><span>Banco</span></div>
@@ -127,7 +128,7 @@ function Island() {
               <div className="isl-acts">
                 <button onClick={() => startWizard('income')}><ArrowDownLeft />Ingreso</button>
                 <button onClick={() => startWizard('expense')}><ShoppingBag />Gasto</button>
-                {pend > 0 ? <button onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Distribuir</button> : <button onClick={openPalette}><Search />Buscar</button>}
+                {pend > 0 ? <button onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Repartir</button> : <button onClick={openPalette}><Search />Buscar</button>}
               </div>
             </motion.div>
           )}
