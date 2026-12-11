@@ -27,16 +27,18 @@ export const isoAdd = (iso, freq, k) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 export const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-export const PALETTE = ['#4d8dff', '#f2c45a', '#74b9ff', '#ff7f6e', '#b59cff', '#5fd4d0', '#ffa94d', '#f78fb3'];
+export const PALETTE = ['#0a84ff', '#ffd60a', '#64d2ff', '#ff453a', '#bf5af2', '#63e6e2', '#ff9f0a', '#ff375f', '#30d158', '#5e5ce6'];
+/* colores anteriores → colores del sistema de Apple */
+const APPLE = { '#4d8dff': '#0a84ff', '#f2c45a': '#ffd60a', '#74b9ff': '#64d2ff', '#ff7f6e': '#ff453a', '#b59cff': '#bf5af2', '#5fd4d0': '#63e6e2', '#ffa94d': '#ff9f0a', '#f78fb3': '#ff375f', '#5fa8ff': '#5e5ce6', '#e5bf63': '#ff9f0a' };
 export const colorFor = s => PALETTE[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 export const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /* ================= estado ================= */
 export const KEY = 'nubia-v1';
 export const GROUPS = {
-  indispensable: { name: 'Indispensables', color: '#74b9ff', icon: '🧱' },
-  necesario: { name: 'Necesarios', color: '#f2c45a', icon: '🧰' },
-  innecesario: { name: 'Innecesarios', color: '#ff7f6e', icon: '🎈' },
+  indispensable: { name: 'Indispensables', color: '#64d2ff', icon: '🧱' },
+  necesario: { name: 'Necesarios', color: '#ff9f0a', icon: '🧰' },
+  innecesario: { name: 'Innecesarios', color: '#ff453a', icon: '🎈' },
 };
 export const SRC_TYPES = {
   fijo: { name: 'Fijo', color: '#34d399' },
@@ -100,6 +102,7 @@ export function migrate() {
   if (!S.carry) S.carry = {};
   if (!S.prio) S.prio = {};
   if (!S.prioLog) S.prioLog = {};
+  for (const x of [...S.accounts, ...S.projects]) if (x.color && APPLE[x.color.toLowerCase()]) x.color = APPLE[x.color.toLowerCase()];
   if (!S.accounts.some(a => a.kind === 'external')) S.accounts.push({ id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 });
 }
 migrate();
@@ -360,9 +363,9 @@ export const sortTx = list => [...list].sort((a, b) => b.date.localeCompare(a.da
 export function txInfo(t) {
   let ico = '•', title = '', sub = '', amt = '', tone = '';
   if (t.type === 'income') {
-    const p = project(t.projectId), c = client(t.clientId), s = src(t.sourceId);
-    ico = p ? '📁' : (s?.type === 'regalo' ? '🎁' : s?.type === 'fijo' ? '📌' : '💸');
-    title = p ? `${c?.name || 'Cliente'} · ${p.name}` : (s?.name || 'Ingreso');
+    const p = project(t.projectId), c = client(t.clientId), s = src(t.sourceId), j = t.debtId ? debt(t.debtId) : null;
+    ico = p ? '📁' : j ? '🧩' : (s?.type === 'regalo' ? '🎁' : s?.type === 'fijo' ? '📌' : '💸');
+    title = p ? `${c?.name || 'Cliente'} · ${p.name}` : j ? `${j.person} · ${j.concept || 'Trabajo único'}` : (s?.name || c?.name || 'Ingreso');
     sub = `Ingreso → ${accName(t.to)}`; amt = '+' + money(t.amount); tone = 'pos';
   } else if (t.type === 'expense') {
     const c = cat(t.categoryId); ico = c?.icon || '🧾'; title = c?.name || 'Gasto';
@@ -383,13 +386,55 @@ export function txInfo(t) {
   return { ico, title, sub, amt, tone };
 }
 
+/* ---------- series para las gráficas ---------- */
+const own = id => { const k = acc(id)?.kind; return !!k && k !== 'external'; };
+/** efecto de un movimiento en tu dinero propio (las transferencias internas no cambian el total) */
+export function txDelta(t) {
+  if (t.type === 'income' || t.type === 'debt_in' || t.type === 'adjust') return own(t.to) ? t.amount : 0;
+  if (t.type === 'expense' || t.type === 'debt_out') return own(t.from) ? -t.amount : 0;
+  if (t.type === 'transfer') return (own(t.to) ? t.amount : 0) - (own(t.from) ? t.amount : 0);
+  return 0;
+}
+/** saldo total día a día entre dos fechas ISO (incluidas) */
+export function balanceSeries(fromISO, toISO) {
+  const byDay = {}; let start = 0;
+  for (const t of S.tx) { const v = txDelta(t); if (!v) continue; if (t.date < fromISO) start = r2(start + v); else if (t.date <= toISO) byDay[t.date] = r2((byDay[t.date] || 0) + v); }
+  const out = []; let cur = start;
+  for (let d = fromISO; d <= toISO; d = addDays(d, 1)) { cur = r2(cur + (byDay[d] || 0)); out.push({ date: d, v: cur }); }
+  return out;
+}
+/** primer día del periodo (según el día de corte) */
+export const periodStart = ym => `${ym}-${String(S.cutDay || 5).padStart(2, '0')}`;
+export const periodEnd = ym => addDays(periodStart(shiftMonth(ym, 1)), -1);
+/** ingresos y gastos de los últimos n periodos, del más antiguo al actual */
+export function periodTotals(n = 6, last = ymOf(todayISO())) {
+  const out = [];
+  // empieza en el primer mes con datos (mínimo 3 barras) para no mostrar meses vacíos
+  const first = S.tx.reduce((m, t) => { const y = ymOf(t.date); return !m || y < m ? y : m; }, '') || last;
+  let span = 1; while (span < n && shiftMonth(last, -span) >= first) span++;
+  n = Math.max(3, span);
+  for (let k = n - 1; k >= 0; k--) {
+    const ym = shiftMonth(last, -k); const txs = S.tx.filter(t => ymOf(t.date) === ym);
+    out.push({ ym, inc: r2(txs.filter(t => t.type === 'income' && own(t.to)).reduce((a, t) => a + t.amount, 0)), exp: r2(txs.filter(t => t.type === 'expense').reduce((a, t) => a + t.amount, 0)), saved: r2(txs.filter(t => t.type === 'transfer' && acc(t.to)?.kind === 'meta').reduce((a, t) => a + t.amount, 0)) });
+  }
+  return out;
+}
+/** gastos del periodo por categoría, de mayor a menor */
+export function expenseByCat(ym) {
+  const g = {};
+  for (const t of S.tx) if (t.type === 'expense' && ymOf(t.date) === ym) { const c = cat(t.categoryId); const k = c?.id || '?'; g[k] = g[k] || { name: c?.name || 'Sin categoría', ico: c?.icon || '🧾', color: GROUPS[c?.group]?.color || '#888', v: 0 }; g[k].v = r2(g[k].v + t.amount); }
+  return Object.values(g).sort((a, b) => b.v - a.v);
+}
+/** trabajos únicos de un cliente (se guardan como cuentas por cobrar marcadas como trabajo) */
+export const jobsOf = cid => S.debts.filter(d => d.job && d.clientId === cid);
+
 export function periodReport(ym) {
   const txs = S.tx.filter(t => ymOf(t.date) === ym);
   const m = monthSummary(ym);
   const spent = r2(txs.filter(t => t.type === 'expense').reduce((a, t) => a + t.amount, 0));
   const top = (list, key, label) => { const g = {}; for (const t of list) { const k = key(t); g[k] = g[k] || { ...label(t), v: 0 }; g[k].v = r2(g[k].v + t.amount); } return Object.values(g).sort((a, b) => b.v - a.v).slice(0, 3); };
   const topExp = top(txs.filter(t => t.type === 'expense'), t => t.categoryId, t => ({ ico: cat(t.categoryId)?.icon || '🧾', name: cat(t.categoryId)?.name || 'Gasto' }));
-  const topInc = top(txs.filter(t => t.type === 'income' && acc(t.to)?.kind !== 'external'), t => t.projectId || t.sourceId, t => t.projectId ? { ico: '📁', name: project(t.projectId)?.name || 'Proyecto' } : { ico: '💸', name: src(t.sourceId)?.name || 'Ingreso' });
+  const topInc = top(txs.filter(t => t.type === 'income' && acc(t.to)?.kind !== 'external'), t => t.projectId || t.sourceId || (t.clientId ? '__cli' : '__otro'), t => t.projectId ? { ico: '📁', name: project(t.projectId)?.name || 'Proyecto' } : t.sourceId ? { ico: '💸', name: src(t.sourceId)?.name || 'Ingreso' } : t.clientId ? { ico: '👥', name: 'Pagos de clientes' } : { ico: '💸', name: 'Otros ingresos' });
   const topMeta = top(txs.filter(t => t.type === 'transfer' && acc(t.to)?.kind === 'meta'), t => t.to, t => ({ ico: acc(t.to)?.icon || '🎯', name: accName(t.to) }));
   return { m, spent, topExp, topInc, topMeta, n: txs.length };
 }

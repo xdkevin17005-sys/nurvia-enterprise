@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, LayoutGroup } from 'motion/react';
 import { Toaster } from 'sonner';
-import { Search, Plus, Cloud, ChartColumn, List, Settings, ArrowDownLeft, ShoppingBag, CircleCheck, RefreshCw } from 'lucide-react';
+import { Search, Plus, Cloud, ChartColumn, List, Settings, ArrowDownLeft, ShoppingBag, CircleCheck, RefreshCw, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { S, project, money, balances, totalOwn, pendingCash, r2 } from '@/core/core.js';
 import { SY, syncState, syncNow, startSync, setSyncNotifier } from '@/core/sync.js';
 import { useUI, useData, go, openSheet, toast, useIsland, useMedia } from '@/lib/app-state.js';
@@ -21,16 +21,16 @@ function Brand() {
   return <div className="brand"><img className="brand-mark" src="icon.svg" alt="" /><span className="brand-name">NURVIA<small>Enterprise</small></span></div>;
 }
 
-function Sidebar({ view }) {
+function Sidebar({ view, mini, onToggle }) {
   return (
     <aside className="sidebar">
       <Brand />
-      <button className="side-search" onClick={openPalette}><Search size={15} />Buscar o comando <kbd>Ctrl K</kbd></button>
+      <button className="side-search" onClick={openPalette} title="Buscar (Ctrl K)"><Search size={15} /><span>Buscar o comando</span> <kbd>Ctrl K</kbd></button>
       <LayoutGroup id="side">
         {NAV.map(n => {
           const active = view === n.v || view === n.also;
           return (
-            <button key={n.v} className={'nav-item ' + (active ? 'active' : '')} onClick={() => go(n.v)} aria-current={active ? 'page' : undefined}>
+            <button key={n.v} className={'nav-item ' + (active ? 'active' : '')} onClick={() => go(n.v)} aria-current={active ? 'page' : undefined} title={mini ? n.name : undefined}>
               {active && <motion.span layoutId="side-pill" className="pill-bg" transition={{ type: 'spring', bounce: 0.12, duration: 0.42 }} />}
               <Ico e={n.ico} size={17} /><span>{n.name}</span>
             </button>
@@ -38,7 +38,8 @@ function Sidebar({ view }) {
         })}
       </LayoutGroup>
       <div className="side-foot">
-        <button className="btn btn-primary btn-block" onClick={() => openSheet(() => <QuickMenu />)}><Plus />Registrar</button>
+        <button className="side-toggle" onClick={onToggle} title={mini ? 'Mostrar barra lateral' : 'Ocultar barra lateral'} aria-label={mini ? 'Mostrar barra lateral' : 'Ocultar barra lateral'}>{mini ? <PanelLeftOpen /> : <PanelLeftClose />}<span>Ocultar menú</span></button>
+        <button className="btn btn-primary btn-block" onClick={() => openSheet(() => <QuickMenu />)} title="Registrar"><Plus /><span className="lbl">Registrar</span></button>
       </div>
     </aside>
   );
@@ -139,6 +140,8 @@ function Island() {
 export default function App() {
   const { view, projectId } = useUI();
   const desk = useMedia('(min-width: 900px)');
+  const [mini, setMini] = useState(() => localStorage.getItem('nurvia-side') === 'min');
+  const toggleSide = () => setMini(v => { localStorage.setItem('nurvia-side', v ? 'full' : 'min'); return !v; });
   const V = VIEWS[view] || Inicio;
 
   useEffect(() => {
@@ -158,8 +161,8 @@ export default function App() {
   }, [view, projectId]);
 
   return (
-    <div className="shell">
-      <Sidebar view={view} />
+    <div className={'shell ' + (mini ? 'side-min' : '')}>
+      <Sidebar view={view} mini={mini} onToggle={toggleSide} />
       <main className="main">
         <TopBar />
         <AnimatePresence mode="wait" initial={false}>
@@ -177,7 +180,7 @@ export default function App() {
       <TabBar view={view} />
       <Island />
       <SheetHost />
-      <Toaster theme="dark" position={desk ? 'bottom-right' : 'top-center'} offset={desk ? 20 : 64} toastOptions={{ style: { background: '#f3ead7', color: '#0b111e', border: 0, borderRadius: 16, fontFamily: 'var(--font)' } }} />
+      <Toaster theme="dark" position={desk ? 'bottom-right' : 'top-center'} offset={desk ? 20 : 64} toastOptions={{ style: { background: 'rgba(44,44,46,.92)', color: '#fff', border: 0, borderRadius: 14, backdropFilter: 'blur(20px)', fontFamily: 'var(--font)' } }} />
     </div>
   );
 }

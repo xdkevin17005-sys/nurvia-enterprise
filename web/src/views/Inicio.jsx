@@ -1,175 +1,198 @@
+import { useEffect, useState } from 'react';
 import { MeshGradient } from '@paper-design/shaders-react';
-import { Search, ArrowRight } from 'lucide-react';
-import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, acc, accName, cat, debtStats, clientPending, sortTx, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
+import { ArrowRight, ChevronRight, ChevronDown, Check } from 'lucide-react';
+import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, acc, cat, debtStats, clientPending, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
 import { useData, go, openSheet, useMedia } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
-import { MoneyTicker, TxRow, Empty, MonthNav, Bar, BlurFade } from '@/components/kit.jsx';
+import { MoneyTicker, Empty, MonthNav, BlurFade } from '@/components/kit.jsx';
+import { Donut, Ring } from '@/components/charts.jsx';
+import InlineSearch from '@/components/InlineSearch.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
-import { DistPlan, FixedIncome, AccountForm, DebtDetail } from '@/sheets/forms.jsx';
-import { openPalette } from '@/sheets/palette.jsx';
+import { DistPlan, FixedIncome, AccountForm, DebtDetail, ClientDetail } from '@/sheets/forms.jsx';
 import SpotlightCard from '@/components/SpotlightCard.jsx';
 
 const typeNames = { fijo: 'Fijos', variable: 'Variables', negocio: 'Negocio', regalo: 'Regalos', proyecto: 'Proyectos y clientes' };
 
+function useScrolled(px = 70) {
+  const [v, setV] = useState(() => window.scrollY > px);
+  useEffect(() => { const f = () => setV(window.scrollY > px); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, [px]);
+  return v;
+}
+
 export default function Inicio() {
   useData();
   const reduce = useMedia('(prefers-reduced-motion: reduce)');
+  const scrolled = useScrolled();
+  const [detail, setDetail] = useState(false);
   const b = balances();
   const total = totalOwn(b);
   const metas = S.accounts.filter(a => a.kind === 'meta');
   const metasSum = r2(metas.reduce((a, m) => a + b[m.id], 0));
   const projAccs = S.accounts.filter(a => a.kind === 'project');
+  const projSum = r2(projAccs.reduce((a, p) => a + b[p.id], 0));
+  const liquid = S.accounts.filter(a => a.kind === 'main' || a.kind === 'cash');
+  const liquidSum = r2(liquid.reduce((a, x) => a + b[x.id], 0));
   const pend = r2(pendingCash().reduce((a, t) => a + t.amount, 0));
   const fixed = fixedStatus(ymOf(todayISO()));
   const m = monthSummary(S.month);
-  const meDeben = r2(S.debts.filter(d => d.dir === 'medeben').reduce((a, d) => a + debtStats(d).left, 0) + S.clients.reduce((a, c) => a + clientPending(c.id).pending, 0));
-  const debo = r2(S.debts.filter(d => d.dir === 'debo').reduce((a, d) => a + debtStats(d).left, 0));
-  const recent = sortTx(S.tx).slice(0, 7);
+  const owedDebts = S.debts.filter(d => d.dir === 'medeben').map(d => ({ d, st: debtStats(d) })).filter(x => !x.st.done);
+  const myDebts = S.debts.filter(d => d.dir === 'debo').map(d => ({ d, st: debtStats(d) })).filter(x => !x.st.done);
+  const clientOwed = S.clients.map(c => ({ c, ...clientPending(c.id) })).filter(x => x.pending > 0);
+  const meDeben = r2(owedDebts.reduce((a, x) => a + x.st.left, 0) + clientOwed.reduce((a, x) => a + x.pending, 0));
+  const debo = r2(myDebts.reduce((a, x) => a + x.st.left, 0));
   const neto = r2(total + meDeben - debo); // patrimonio: tu dinero + lo que te deben − lo que debes
-  const cobros = dueCollections();
-  const segs = [...m.byRule.filter(r => r.amount > 0).map(r => ({ c: acc(r.accountId)?.color || '#4d8dff', v: r.amount })), ...m.byGroup.map(g => ({ c: g.color, v: g.amount })), { c: 'rgba(255,255,255,.12)', v: Math.max(0, m.saldo) }].filter(s => s.v > 0);
-  let d = 0; const dl = () => (d += 0.05);
+  const cobros = new Set(dueCollections().map(x => x.d.id));
+  const people = [
+    ...owedDebts.map(({ d, st }) => ({ k: d.id, name: d.person, sub: d.concept || (d.job ? 'Trabajo único' : 'Te debe'), v: st.left, dir: 'in', alert: cobros.has(d.id) || st.overdue, when: st.next, open: () => openSheet(() => <DebtDetail id={d.id} />) })),
+    ...clientOwed.map(x => ({ k: 'c' + x.c.id, name: x.c.name, sub: x.items.map(i => i.p.name).join(', '), v: x.pending, dir: 'in', open: () => openSheet(() => <ClientDetail id={x.c.id} />) })),
+    ...myDebts.map(({ d, st }) => ({ k: d.id, name: d.person, sub: d.concept || 'Le debes', v: st.left, dir: 'out', alert: st.overdue, when: st.next, open: () => openSheet(() => <DebtDetail id={d.id} />) })),
+  ].sort((a, b) => (b.alert ? 1 : 0) - (a.alert ? 1 : 0) || b.v - a.v);
+
+  // a dónde fue el dinero del mes
+  const toMetas = m.byRule.filter(r => r.amount > 0).map(r => ({ name: r.name, v: r.amount, color: acc(r.accountId)?.color || '#4d8dff' }));
+  const spentG = m.byGroup.filter(g => g.amount > 0).map(g => ({ name: g.name, v: g.amount, color: g.color }));
+  const free = Math.max(0, m.saldo);
+  const flow = [...toMetas, ...spentG, ...(free > 0 ? [{ name: 'Disponible', v: free, color: 'rgba(238,241,247,.35)' }] : [])];
+  const pctOf = v => m.incomeA > 0 ? Math.round(v / m.incomeA * 100) : 0;
+  let d = 0; const dl = () => (d += 0.04);
+
+  const heroCard = (
+    <BlurFade delay={dl()} offset={10} blur="10px" style={{ order: 1 }}>
+      <section className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver movimientos">
+        <div className="hero-bg">
+          <MeshGradient style={{ width: '100%', height: '100%' }} colors={['#000000', '#0a2a66', '#0a84ff', '#1b1464', '#5e5ce6']} distortion={0.7} swirl={0.3} speed={reduce ? 0 : 0.12} />
+        </div>
+        <div className="row between"><div className="label">Patrimonio total</div><span className="hero-go">Movimientos <ChevronRight size={15} /></span></div>
+        <div className="total"><MoneyTicker value={neto} id="total" /></div>
+        <div className="hero-groups">
+          <div className="hg">
+            <div className="hg-h"><span>Disponible</span><b className="num">{money(liquidSum)}</b></div>
+            {liquid.map(a => <div className="hg-r" key={a.id}><span><Ico e={a.icon} size={14} />{a.name}</span><span className="num">{money(b[a.id])}</span></div>)}
+          </div>
+          <div className="hg">
+            <div className="hg-h"><span>Ahorrado</span><b className="num">{money(r2(metasSum + projSum))}</b></div>
+            <div className="hg-r"><span><Ico e="🎯" size={14} />En {metas.length} metas</span><span className="num">{money(metasSum)}</span></div>
+            {projAccs.length > 0 && <div className="hg-r"><span><Ico e="📁" size={14} />En proyectos</span><span className="num">{money(projSum)}</span></div>}
+          </div>
+        </div>
+      </section>
+    </BlurFade>
+  );
+
+  const quickCard = (
+    <BlurFade delay={dl()} style={{ order: 2 }}>
+      <div className="quick">
+        <button onClick={() => startWizard('income')}><span className="qi"><Ico e="💸" /></span>Ingreso</button>
+        <button onClick={() => startWizard('expense')}><span className="qi"><Ico e="🛒" /></span>Gasto</button>
+        <button onClick={() => startWizard('transfer')}><span className="qi"><Ico e="⇄" /></span>Transferir</button>
+        <button onClick={() => openSheet(() => <FixedIncome />)}><span className="qi"><Ico e="📌" /></span>Ingresos fijos</button>
+      </div>
+    </BlurFade>
+  );
+
+  const distCard = pend > 0 && (
+    <BlurFade delay={dl()} style={{ order: 3 }}>
+      <SpotlightCard className="card" style={{ '--spotlight-card-surface': 'rgba(59,130,246,.07)', '--spotlight-card-border': 'rgba(96,165,250,.28)', '--spotlight-card-shadow': 'none' }} spotlightColor="#60a5fa" intensity={0.12}>
+        <h2><Ico e="🎯" />Por distribuir <span className="end num pos">{money(pend)}</span></h2>
+        <p className="muted small" style={{ margin: '-6px 0 14px' }}>Revisa cuánto corresponde a cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
+        <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver distribución</button>
+      </SpotlightCard>
+    </BlurFade>
+  );
+
+  const owesCard = (
+    <BlurFade delay={dl()} style={{ order: 4 }}>
+      <div className="card">
+        <h2><Ico e="🤝" />Por cobrar y por pagar <a className="link end" href="#deudas" onClick={e => { e.preventDefault(); go('deudas'); }}>Deudas <ArrowRight size={14} /></a></h2>
+        <div className="owe-tiles">
+          <button className="owe-tile" onClick={() => go('deudas', null, 'medeben')}><span className="muted small">Por cobrar</span><b className={'num ' + (meDeben > 0 ? 'neg' : '')}><MoneyTicker value={meDeben} id="medeben" /></b><span className="faint xs">{owedDebts.length + clientOwed.length} {owedDebts.length + clientOwed.length === 1 ? 'persona' : 'personas'}</span></button>
+          <button className="owe-tile" onClick={() => go('deudas', null, 'debo')}><span className="muted small">Por pagar</span><b className={'num ' + (debo > 0 ? 'neg' : '')}><MoneyTicker value={debo} id="debo" /></b><span className="faint xs">{myDebts.length ? `${myDebts.length} pendiente${myDebts.length > 1 ? 's' : ''}` : 'Sin deudas'}</span></button>
+        </div>
+        {people.length > 0 && <div className="tx-list" style={{ marginTop: 10 }}>{people.slice(0, 5).map(x => (
+          <div className="tx" key={x.k} onClick={x.open}>
+            <div className={'tx-ico ' + (x.alert ? 'warn' : '')}><Ico e={x.alert ? '🔔' : x.dir === 'in' ? '⬇️' : '⬆️'} /></div>
+            <div className="tx-main"><div className="tx-title">{x.name}</div><div className="tx-sub">{x.dir === 'in' ? 'Te debe' : 'Le debes'} · {x.sub}{x.when ? ` · ${x.alert ? 'vence' : 'acordado'} ${fmtDate(x.when)}` : ''}</div></div>
+            <span className="tx-amt num neg">{money(x.v)}</span>
+          </div>
+        ))}</div>}
+        {people.length > 5 && <button className="link mt" onClick={() => go('deudas')}>Ver {people.length - 5} más <ArrowRight size={14} /></button>}
+      </div>
+    </BlurFade>
+  );
+
+  const fixedCard = fixed.length > 0 && (
+    <BlurFade delay={dl()} style={{ order: 5 }}>
+      <div className="card card-tight">
+        <div className="row between" style={{ marginBottom: 10 }}><span className="row small" style={{ gap: 8, fontWeight: 600 }}><Ico e="📅" size={16} />Gastos fijos</span><span className="faint xs">{fixed.filter(x => x.paid).length} de {fixed.length} pagados</span></div>
+        <div className="chips">{fixed.map(({ f, paid }) => paid
+          ? <span key={f.id} className="fixed-chip paid"><Ico e={cat(f.categoryId)?.icon || '📅'} size={14} />{f.name} <span className="num">{money(f.amount)}</span><Check size={14} /></span>
+          : <button key={f.id} className="fixed-chip" onClick={() => startWizard('expense', { amount: String(f.amount), categoryId: f.categoryId, fixedId: f.id, note: f.name })}><Ico e={cat(f.categoryId)?.icon || '📅'} size={14} />{f.name} <span className="num">{money(f.amount)}</span><span className="fixed-pay">Pagar · día {f.day}</span></button>)}</div>
+      </div>
+    </BlurFade>
+  );
+
+  const metasCard = (
+    <BlurFade delay={dl()} style={{ order: 6 }}>
+      <div className="card">
+        <h2>Metas <span className="faint small num">{money(metasSum)}</span><a className="link end" href="#cuentas" onClick={e => { e.preventDefault(); go('cuentas'); }}>Ver todas <ArrowRight size={14} /></a></h2>
+        {metas.length ? <div className="meta-grid">{metas.map(a => {
+          const pct = a.goal > 0 ? Math.min(100, b[a.id] / a.goal * 100) : null;
+          return (
+            <button key={a.id} className="meta-tile" onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
+              {pct !== null ? <Ring pct={pct} color={a.color} /> : <div className="acc-ico" style={{ background: a.color + '1f', color: a.color, width: 44, height: 44 }}><Ico e={a.icon} /></div>}
+              <div className="tx-main"><div className="meta-name">{a.name}</div><div className="num meta-v">{money(b[a.id])}</div>{a.goal > 0 && <div className="faint xs">de {money(a.goal)} · faltan {money(Math.max(0, r2(a.goal - b[a.id])))}</div>}</div>
+            </button>
+          );
+        })}</div> : <p className="muted">Todavía no tienes metas registradas.</p>}
+      </div>
+    </BlurFade>
+  );
+
+  const monthCard = (
+    <BlurFade delay={dl()} style={{ order: 7 }}>
+      <div className="card">
+        <h2>Resumen del mes <MonthNav /></h2>
+        <p className="faint small" style={{ margin: '-8px 0 14px' }}>Periodo {periodRange(S.month)}{S.month === ymOf(todayISO()) ? ' · en curso' : ''}</p>
+        <div className="kpis">
+          <div className="kpi"><span>Entró</span><b className="num pos">{money(m.incomeA)}</b></div>
+          <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(m.dist)}</b><small className="faint">{pctOf(m.dist)}% de lo que entró</small></div>
+          <div className="kpi"><span>Gastado</span><b className="num neg">{money(m.expTotal)}</b><small className="faint">{pctOf(m.expTotal)}% de lo que entró</small></div>
+        </div>
+        {flow.length ? <Donut items={flow} center={money(m.incomeA)} sub="ingresos del mes" size={156} /> : <Empty e="📊">Aún no hay movimientos en este mes.</Empty>}
+        <div className={'month-saldo ' + (m.saldo >= 0 ? 'ok' : 'bad')}>
+          <span>{m.saldo >= 0 ? 'Te queda libre este mes' : 'Gastaste más de lo que quedó libre'}</span><b className="num">{money(m.saldo)}</b>
+        </div>
+        <button className="link mt" onClick={() => setDetail(v => !v)}>{detail ? 'Ocultar detalle' : 'Ver detalle'} <ChevronDown size={14} style={{ transform: detail ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
+        {detail && <div style={{ marginTop: 8 }}>
+          <div className="flow-line"><span className="lbl">Ingresos</span><span className="num pos">{money(m.incomeA)}</span></div>
+          {Object.entries(m.byType).map(([k, v]) => <div className="flow-line sub" key={k}><span className="lbl">{typeNames[k] || SRC_TYPES[k]?.name || k}</span><span className="num">{money(v)}</span></div>)}
+          <div className="flow-line total"><span className="lbl">Págate primero</span><span className="num">-{money(m.dist)}</span></div>
+          {m.byRule.filter(r => r.pct > 0 || r.amount > 0).map(r => <div className="flow-line sub" key={r.id}><span className="lbl"><i className="dot" style={{ background: acc(r.accountId)?.color || '#888' }} />{r.name} <span className="faint">{r.pct}%</span></span><span className="num">{money(r.amount)}</span></div>)}
+          <div className="flow-line total"><span className="lbl">Gastos</span><span className="num">-{money(m.expTotal)}</span></div>
+          {m.byGroup.map(g => <div className="flow-line sub" key={g.g}><span className="lbl"><i className="dot" style={{ background: g.color }} />{g.name}</span><span className="num">{money(g.amount)}</span></div>)}
+          {m.viaExternal > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.viaExternal)} cobrados a la cuenta de mami, no suman a tus ingresos.</p>}
+          {m.fromMetas > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.fromMetas)} gastados desde metas o proyectos, no restan al saldo.</p>}
+        </div>}
+      </div>
+    </BlurFade>
+  );
 
   return (
     <div className="page">
-      <div className="page-head"><div><p className="eyebrow">Periodo {periodRange(S.month)}</p><h1>Resumen financiero</h1></div></div>
-      <div className="grid grid-2">
-        <div className="grid">
-          <BlurFade delay={dl()} offset={10} blur="10px">
-            <section className="hero">
-              <div className="hero-bg">
-                <MeshGradient
-                  style={{ width: '100%', height: '100%' }}
-                  colors={['#0b111e', '#16306b', '#2a5bd7', '#0e1a36', '#c9a24f']}
-                  distortion={0.8} swirl={0.35} speed={reduce ? 0 : 0.18}
-                />
-              </div>
-              <div className="label">Patrimonio total</div>
-              <div className="total"><MoneyTicker value={neto} id="total" /></div>
-              <div className="small" style={{ opacity: 0.75, margin: '2px 0 16px' }}>{money(total)} en tus cuentas{meDeben > 0 ? ` · +${money(meDeben)} por cobrar` : ''}{debo > 0 ? ` · −${money(debo)} por pagar` : ''}</div>
-              <div className="hero-split">
-                <div><b><MoneyTicker value={b.principal ?? 0} id="principal" /></b><span>{accName('principal')}</span></div>
-                <div><b><MoneyTicker value={metasSum} id="metas" /></b><span>En {metas.length} metas</span></div>
-                {projAccs.length > 0 && <div><b className="num">{money(r2(projAccs.reduce((a, p) => a + b[p.id], 0)))}</b><span>En proyectos</span></div>}
-                {b.efectivo !== undefined && <div><b className="num">{money(b.efectivo)}</b><span>Efectivo</span></div>}
-                {meDeben > 0 && <div><b className="num">+{money(meDeben)}</b><span>Por cobrar</span></div>}
-                {debo > 0 && <div><b className="num">−{money(debo)}</b><span>Por pagar</span></div>}
-              </div>
-            </section>
-          </BlurFade>
-
-          <BlurFade delay={dl()}>
-            <div className="quick">
-              <button onClick={() => startWizard('income')}><span className="qi"><Ico e="💸" /></span>Ingreso</button>
-              <button onClick={() => startWizard('expense')}><span className="qi"><Ico e="🛒" /></span>Gasto</button>
-              <button onClick={() => startWizard('transfer')}><span className="qi"><Ico e="⇄" /></span>Transferir</button>
-              <button onClick={() => openSheet(() => <FixedIncome />)}><span className="qi"><Ico e="📌" /></span>Ingresos fijos</button>
-            </div>
-          </BlurFade>
-
-          <BlurFade delay={dl()}>
-            <button className="searchbar" onClick={openPalette}><Search /><span>Buscar o registrar, por ejemplo «gasté 5 en comida»</span><kbd>Ctrl K</kbd></button>
-          </BlurFade>
-
-          {pend > 0 && (
-            <BlurFade delay={dl()}>
-              <SpotlightCard className="card" style={{ "--spotlight-card-surface": "rgba(59,130,246,.07)", "--spotlight-card-border": "rgba(96,165,250,.28)", "--spotlight-card-shadow": "none" }} spotlightColor="#60a5fa" intensity={0.12}>
-                <h2><Ico e="🎯" />Por distribuir <span className="end num pos">{money(pend)}</span></h2>
-                <p className="muted small" style={{ margin: '-6px 0 14px' }}>Revisa cuánto corresponde a cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
-                <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver distribución</button>
-              </SpotlightCard>
-            </BlurFade>
-          )}
-
-          {cobros.length > 0 && (
-            <BlurFade delay={dl()}>
-              <div className="card">
-                <h2><Ico e="🤝" />Cobros pendientes <span className="end num pos">{money(r2(cobros.reduce((a, x) => a + x.st.left, 0)))}</span></h2>
-                {cobros.map(({ d, st }) => (
-                  <div className="tx" key={d.id} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>
-                    <div className="tx-ico"><Ico e="🔔" /></div>
-                    <div className="tx-main"><div className="tx-title">{d.person}</div><div className="tx-sub">{d.concept ? d.concept + ' · ' : ''}{st.next ? (st.overdue ? `Vencido: acordado para el ${fmtDate(st.next)}` : `Pago acordado para el ${fmtDate(st.next)}`) : `Recordatorio programado: ${fmtDate(d.remind)}`}</div></div>
-                    <span className="tx-amt num pos">{money(st.left)}</span>
-                  </div>
-                ))}
-              </div>
-            </BlurFade>
-          )}
-
-          {fixed.length > 0 && (
-            <BlurFade delay={dl()}>
-              <div className="card">
-                <h2><Ico e="📅" />Gastos fijos de este mes <span className="end faint small">{fixed.filter(x => x.paid).length} de {fixed.length} pagados</span></h2>
-                {fixed.map(({ f, paid }) => (
-                  <div className="tx" key={f.id} style={{ cursor: 'default' }}>
-                    <div className="tx-ico"><Ico e={cat(f.categoryId)?.icon || '📅'} /></div>
-                    <div className="tx-main"><div className="tx-title">{f.name}</div><div className="tx-sub">Cada día {f.day} · {money(f.amount)}</div></div>
-                    {paid ? <span className="pill green">Pagado</span> : <button className="btn btn-sm btn-primary" onClick={() => startWizard('expense', { amount: String(f.amount), categoryId: f.categoryId, fixedId: f.id, note: f.name })}>Pagar</button>}
-                  </div>
-                ))}
-              </div>
-            </BlurFade>
-          )}
-
-          {S.tx.length === 0 && (
-            <BlurFade delay={dl()}>
-              <div className="card">
-                <h2>Configuración inicial</h2>
-                <p className="muted" style={{ margin: '0 0 14px' }}>Registra el saldo actual de cada cuenta para que coincida con tu banco.</p>
-                <button className="btn btn-primary" onClick={() => go('cuentas')}>Registrar saldos</button>
-              </div>
-            </BlurFade>
-          )}
-
-          <BlurFade delay={dl()}>
-            <div className="card">
-              <h2>Resumen del mes <MonthNav /></h2>
-              <p className="faint small" style={{ margin: '-8px 0 12px' }}>Periodo {periodRange(S.month)}{S.month === ymOf(todayISO()) ? ' · en curso' : ''}</p>
-              <div className="stackbar">{segs.map((s, i) => <span key={i} style={{ flexGrow: s.v, background: s.c }} />)}</div>
-              <div className="flow-line" style={{ paddingTop: 2 }}><span className="lbl">Ingresos</span><span className="num pos">{money(m.incomeA)}</span></div>
-              {Object.entries(m.byType).map(([k, v]) => <div className="flow-line sub" key={k}><span className="lbl">{typeNames[k] || SRC_TYPES[k]?.name || k}</span><span className="num">{money(v)}</span></div>)}
-              <div className="flow-line total"><span className="lbl">Págate primero</span><span className="num">-{money(m.dist)}</span></div>
-              {m.byRule.filter(r => r.pct > 0 || r.amount > 0).map(r => <div className="flow-line sub" key={r.id}><span className="lbl"><i className="dot" style={{ background: acc(r.accountId)?.color || '#888' }} />{r.name} <span className="faint">{r.pct}%</span></span><span className="num">{money(r.amount)}</span></div>)}
-              <div className="flow-line total"><span className="lbl">Ingreso neto</span><span className="num">{money(m.neto)}</span></div>
-              <div className="flow-line total"><span className="lbl">Gastos</span><span className="num">-{money(m.expTotal)}</span></div>
-              {m.byGroup.map(g => <div className="flow-line sub" key={g.g}><span className="lbl"><i className="dot" style={{ background: g.color }} />{g.name}</span><span className="num">{money(g.amount)}</span></div>)}
-              <div className="flow-line grand"><span className="lbl">Saldo del mes</span><span className={'num ' + (m.saldo >= 0 ? 'pos' : 'neg')}>{money(m.saldo)}</span></div>
-              {m.viaExternal > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.viaExternal)} cobrados a la cuenta de mami, no suman a tus ingresos.</p>}
-              {m.fromMetas > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.fromMetas)} gastados desde metas o proyectos, no restan al saldo.</p>}
-            </div>
-          </BlurFade>
+      <div className={'home-head ' + (scrolled ? 'stuck' : '')}>
+        <div className="home-title"><p className="eyebrow">Periodo {periodRange(S.month)}</p><h1>Resumen financiero</h1></div>
+        <InlineSearch compact={scrolled} />
+      </div>
+      {S.tx.length === 0 && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <h2>Configuración inicial</h2>
+          <p className="muted" style={{ margin: '0 0 14px' }}>Registra el saldo actual de cada cuenta para que coincida con tu banco.</p>
+          <button className="btn btn-primary" onClick={() => go('cuentas')}>Registrar saldos</button>
         </div>
-
-        <div className="grid" style={{ alignContent: 'start' }}>
-          <BlurFade delay={dl()}>
-            <div className="card">
-              <h2>Metas <a className="link end" href="#cuentas" onClick={e => { e.preventDefault(); go('cuentas'); }}>Ver todas <ArrowRight size={14} /></a></h2>
-              <div className="grid" style={{ gap: 16 }}>
-                {metas.length ? metas.map(a => {
-                  const pct = a.goal > 0 ? Math.min(100, b[a.id] / a.goal * 100) : 0;
-                  return (
-                    <div key={a.id} className="tap" style={{ borderRadius: 12, margin: -6, padding: 6 }} onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
-                      <div className="row between"><span className="row" style={{ gap: 8 }}><Ico e={a.icon} size={16} className="faint" /><span style={{ fontWeight: 500 }}>{a.name}</span></span><span className="num">{money(b[a.id])}{a.goal ? <span className="faint small"> / {money(a.goal)}</span> : null}</span></div>
-                      {a.goal ? <div style={{ marginTop: 8 }}><Bar pct={pct} color={a.color} /></div> : null}
-                    </div>
-                  );
-                }) : <p className="muted">Todavía no tienes metas registradas.</p>}
-              </div>
-            </div>
-          </BlurFade>
-          <BlurFade delay={dl()}>
-            <div className="grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              <div className="card tap" onClick={() => go('deudas', null, 'medeben')}><div className="muted small">Por cobrar</div><div className="num pos" style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(meDeben)}</div></div>
-              <div className="card tap" onClick={() => go('deudas', null, 'debo')}><div className="muted small">Por pagar</div><div className={'num ' + (debo > 0 ? 'neg' : '')} style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(debo)}</div></div>
-            </div>
-          </BlurFade>
-          <BlurFade delay={dl()}>
-            <div className="card">
-              <h2>Últimos movimientos <a className="link end" href="#movimientos" onClick={e => { e.preventDefault(); go('movimientos'); }}>Ver todo <ArrowRight size={14} /></a></h2>
-              <div className="tx-list">{recent.length ? recent.map(t => <TxRow key={t.id} t={t} />) : <Empty e="🌱">Registra tu primer ingreso con el botón «Registrar».</Empty>}</div>
-            </div>
-          </BlurFade>
-        </div>
+      )}
+      <div className="home">
+        <div className="home-col">{heroCard}{quickCard}{distCard}{owesCard}{monthCard}</div>
+        <div className="home-col">{fixedCard}{metasCard}</div>
       </div>
     </div>
   );
