@@ -42,16 +42,16 @@ export default function Ajustes() {
     } catch { toast('Ese archivo no es una copia válida'); }
     e.target.value = '';
   };
-  const reset = () => { if (confirm('¿Borrar todos los datos de este dispositivo? Haz una copia antes.') && confirm('¿Seguro? No se puede deshacer.')) { const d = defaults(); d.month = ymOf(todayISO()); replaceState(d); save(); toast('Datos borrados'); } };
+  const reset = () => { if (confirm('¿Eliminar todos los datos de este dispositivo? Te recomendamos hacer una copia antes.') && confirm('¿Confirmas? Esta acción no se puede deshacer.')) { const d = defaults(); d.month = ymOf(todayISO()); replaceState(d); save(); toast('Datos borrados'); } };
 
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Ajustes</h1><p>Tus reglas, fuentes y categorías</p></div></div>
+      <div className="page-head"><div><h1>Ajustes</h1><p>Reglas, fuentes y categorías</p></div></div>
       <div className="grid grid-2">
         <div className="grid" style={{ alignContent: 'start' }}>
           <BlurFade><div className="card">
             <h2>Págate primero <span className={'pill end ' + (totalPct > 100 ? 'red' : 'green')}>{totalPct}% del ingreso</span></h2>
-            <p className="muted small" style={{ marginTop: -6 }}>Cada vez que entra dinero, la app te propone mandar estos porcentajes a tus metas. Lo que queda es tu ingreso neto. El orden es la prioridad.</p>
+            <p className="muted small" style={{ marginTop: -6 }}>Cada vez que recibes dinero, la app sugiere enviar estos porcentajes a tus metas. El porcentaje restante se reparte entre tus metas personales según la prioridad del mes.</p>
             {S.rules.map((r, i) => (
               <div className="set-row" key={r.id}>
                 <F value={r.name} onCommit={v => set(r, 'name', v)} aria-label="Nombre" />
@@ -67,7 +67,7 @@ export default function Ajustes() {
           </div></BlurFade>
           <BlurFade delay={0.05}><div className="card">
             <h2>Fuentes de ingreso</h2>
-            <p className="muted small" style={{ marginTop: -6 }}>Las fuentes fijas con monto aparecen en Fijos de hoy para registrarlas de un toque.</p>
+            <p className="muted small" style={{ marginTop: -6 }}>Las fuentes fijas con monto aparecen en «Ingresos fijos» para registrarlas rápidamente.</p>
             {S.sources.map(s => (
               <div className="set-row src" key={s.id}>
                 <F value={s.name} onCommit={v => set(s, 'name', v)} aria-label="Nombre" />
@@ -94,7 +94,7 @@ export default function Ajustes() {
           </div></BlurFade>
           <BlurFade delay={0.1}><div className="card">
             <h2>Gastos fijos</h2>
-            <p className="muted small" style={{ marginTop: -6 }}>Se recuerdan cada mes en Inicio para pagarlos con un toque.</p>
+            <p className="muted small" style={{ marginTop: -6 }}>Aparecen cada mes en Inicio para registrar su pago rápidamente.</p>
             {S.fixedExp.map(f => (
               <div className="set-row" key={f.id} style={{ gridTemplateColumns: '1fr 84px 64px auto' }}>
                 <F value={f.name} onCommit={v => set(f, 'name', v)} aria-label="Nombre" />
@@ -107,7 +107,7 @@ export default function Ajustes() {
           </div></BlurFade>
           <BlurFade delay={0.12}><div className="card">
             <h2>Inicio de mes</h2>
-            <p className="muted small" style={{ marginTop: -6 }}>Tu mes empieza el día <b>{S.cutDay}</b>: del {S.cutDay} de diciembre al {S.cutDay - 1} de enero es diciembre. Ese día Inicio arranca de cero y el mes anterior queda en Informes.</p>
+            <p className="muted small" style={{ marginTop: -6 }}>El periodo mensual inicia el día <b>{S.cutDay}</b>: por ejemplo, del {S.cutDay} de diciembre al {S.cutDay - 1} de enero corresponde a diciembre. Ese día Inicio comienza desde cero y el mes anterior queda disponible en Informes.</p>
             <label className="field" style={{ maxWidth: 140 }}><span>Día de inicio</span>
               <F value={S.cutDay} type="number" min="1" max="28" onCommit={v => { S.cutDay = Math.min(28, Math.max(1, parseInt(v) || 5)); S.month = ymOf(todayISO()); save(); }} /></label>
           </div></BlurFade>
@@ -117,21 +117,21 @@ export default function Ajustes() {
               <p className="muted small" style={{ marginTop: -6 }}>Guardando en <b>{SY.repo}</b> (privado). Última vez: {SY.last ? new Date(SY.last).toLocaleString('es-EC') : 'nunca'}. Cada cambio se sube solo y al abrir la app se baja lo nuevo de tus otros dispositivos.</p>
               <div className="row wrap"><button className="btn btn-sm btn-primary" onClick={() => syncNow(true)}><RefreshCw />Sincronizar ahora</button><button className="btn btn-sm" onClick={() => { if (confirm('¿Desconectar la sincronización en este dispositivo? Tus datos se quedan aquí.')) disconnectSync(); }}>Desconectar</button></div>
             </> : <>
-              <p className="muted small" style={{ marginTop: -6 }}>Conecta tu teléfono, tu PC y Claude a los mismos datos. Se guardan en un repositorio privado de tu GitHub.</p>
+              <p className="muted small" style={{ marginTop: -6 }}>Sincroniza tu teléfono, tu computadora y Claude con los mismos datos. Se guardan en un repositorio privado de tu GitHub.</p>
               <ol className="muted small" style={{ paddingLeft: 18, margin: '6px 0 14px' }}>
                 <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">crear token de GitHub</a>.</li>
                 <li>Nombre NURVIA, vencimiento 1 año, Only select repositories, nurvia-data.</li>
                 <li>Permissions, Repository, Contents: Read and write. Generate token.</li>
-                <li>Copia el token y pégalo aquí, una vez en cada dispositivo.</li>
+                <li>Copia el token y pégalo aquí (una vez en cada dispositivo).</li>
               </ol>
               <label className="field"><span>Repositorio</span><input value={repo} onChange={e => setRepo(e.target.value)} /></label>
               <label className="field"><span>Token</span><input type="password" autoComplete="off" placeholder="github_pat_…" value={token} onChange={e => setToken(e.target.value)} /></label>
-              <button className="btn btn-sm btn-primary" onClick={() => { if (!repo.trim() || !token.trim()) return toast('Pon el repositorio y el token'); connectSync(repo.trim(), token.trim()); setToken(''); }}>Conectar</button>
+              <button className="btn btn-sm btn-primary" onClick={() => { if (!repo.trim() || !token.trim()) return toast('Ingresa el repositorio y el token'); connectSync(repo.trim(), token.trim()); setToken(''); }}>Conectar</button>
             </>}
           </div></BlurFade>
           <BlurFade delay={0.16}><div className="card">
             <h2>Tus datos</h2>
-            <p className="muted small" style={{ marginTop: -6 }}>Todo se guarda en este dispositivo. Haz una copia de vez en cuando o úsala para pasar tus datos a otro equipo.</p>
+            <p className="muted small" style={{ marginTop: -6 }}>Los datos se guardan en este dispositivo. Haz una copia de seguridad periódicamente o úsala para transferir tus datos a otro equipo.</p>
             <div className="row wrap">
               <button className="btn btn-sm btn-primary" onClick={exportData}><Download />Exportar copia</button>
               <button className="btn btn-sm" onClick={() => fileRef.current?.click()}><Upload />Importar copia</button>

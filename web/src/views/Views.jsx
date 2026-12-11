@@ -45,7 +45,7 @@ export function Cuentas() {
       {sec('Metas', S.accounts.filter(a => a.kind === 'meta'))}
       {sec('Cuentas de proyectos', S.accounts.filter(a => a.kind === 'project'))}
       {sec('Cuentas externas, no suman a tu total', S.accounts.filter(a => a.kind === 'external'))}
-      <p className="faint small mt">Toca una cuenta para ajustar su saldo real, cambiar la meta o ver sus movimientos.</p>
+      <p className="faint small mt">Selecciona una cuenta para ajustar su saldo, modificar la meta o consultar sus movimientos.</p>
     </div>
   );
 }
@@ -92,7 +92,7 @@ export function Clientes() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Clientes</h1><p>Proyectos, quién pagó y quién te debe</p></div>
+        <div><h1>Clientes</h1><p>Proyectos, pagos recibidos y saldos pendientes</p></div>
         <button className="btn btn-sm btn-primary" onClick={() => openSheet(() => tab === 'proyectos' ? <ProjectForm /> : <ClientForm />)}><Plus />{tab === 'proyectos' ? 'Proyecto' : 'Cliente'}</button>
       </div>
       <Seg id="people" value={tab} onChange={v => ui.set({ peopleTab: v })} options={[['proyectos', 'Proyectos'], ['clientes', 'Clientes']]} />
@@ -151,7 +151,7 @@ export function Proyecto() {
           <div className="chips" style={{ marginBottom: 12 }}>{fl('todos', 'Todos')}{fl('faltan', 'Faltan pagar')}{fl('pagados', 'Pagados')}{fl('pend', 'Trabajo pendiente')}{fl('hechos', 'Trabajo hecho')}</div>
           {rows.length > 5 && <div className="row" style={{ marginBottom: 6 }}><input value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar cliente en este proyecto" aria-label="Buscar cliente" /></div>}
           {vis.length ? vis.map(r => {
-            const wa = r.owe > 0 && r.c.phone ? waLink(r.c.phone, `Hola ${r.c.name.split(' ')[0]}, te recuerdo el saldo pendiente de ${money(r.owe)} por «${p.name}». Gracias.`) : '';
+            const wa = r.owe > 0 && r.c.phone ? waLink(r.c.phone, `Hola ${r.c.name.split(' ')[0]}, espero que estés bien. Te escribo para recordarte, de manera cordial, el saldo pendiente de ${money(r.owe)} por «${p.name}». Quedo atento. Muchas gracias.`) : '';
             return (
               <div className="mrow" key={r.c.id}>
                 <div className="who" onClick={() => openSheet(() => <ClientDetail id={r.c.id} />)}><Avatar name={r.c.name} /><div className="tx-main"><div className="tx-title">{r.c.name}</div><div className="tx-sub">{money(r.m.price)}{r.c.phone ? ' · ' + r.c.phone : ''}{r.m.note ? ' · ' + r.m.note : ''}</div></div></div>
@@ -164,7 +164,7 @@ export function Proyecto() {
                 </div>
               </div>
             );
-          }) : <Empty e="👥">{rows.length ? 'Nadie en este filtro.' : 'Agrega a las personas que tomaron este curso o servicio.'}</Empty>}
+          }) : <Empty e="👥">{rows.length ? 'Nadie en este filtro.' : 'Agrega a los clientes de este curso o servicio.'}</Empty>}
         </div>
         <div className="grid" style={{ alignContent: 'start' }}>
           <div className="card">
@@ -174,7 +174,7 @@ export function Proyecto() {
               <input value={mPrice} onChange={e => setMPrice(e.target.value)} type="number" inputMode="decimal" style={{ width: 96 }} aria-label="Precio" />
               <button className="btn btn-primary" style={{ height: 44 }} onClick={addMember} aria-label="Agregar"><Plus /></button>
             </div>
-            {others.length > 0 && <><div className="group-label" style={{ marginTop: 16 }}>Tus clientes guardados, toca para agregar</div>
+            {others.length > 0 && <><div className="group-label" style={{ marginTop: 16 }}>Clientes registrados: selecciona para agregar</div>
               <div className="chips">{others.map(c => <button key={c.id} className="chip" onClick={() => addExisting(c)}><Avatar name={c.name} size={22} />{c.name}</button>)}</div></>}
           </div>
           <div className="card"><h2>Pagos recibidos</h2><div className="tx-list">{pays.length ? pays.map(t => <TxRow key={t.id} t={t} />) : <p className="muted small">Aún no hay pagos.</p>}</div></div>
@@ -195,12 +195,12 @@ export function Deudas() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Deudas</h1><p>Lo que debes y lo que te deben, con plan de pagos</p></div>
+        <div><h1>Deudas</h1><p>Cuentas por cobrar y por pagar, con plan de pagos</p></div>
         <button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <DebtForm dir={tab} />)}><Plus />Deuda</button>
       </div>
-      <Seg id="debts" value={tab} onChange={v => ui.set({ debtTab: v })} options={[['medeben', 'Me deben'], ['debo', 'Yo debo']]} />
+      <Seg id="debts" value={tab} onChange={v => ui.set({ debtTab: v })} options={[['medeben', 'Por cobrar'], ['debo', 'Por pagar']]} />
       <div className="card" style={{ marginBottom: 14 }}>
-        <div className="muted small">{tab === 'debo' ? 'Total que debes' : 'Total que te deben'}</div>
+        <div className="muted small">{tab === 'debo' ? 'Total por pagar' : 'Total por cobrar'}</div>
         <div className={'num ' + (tab === 'debo' ? 'neg' : 'pos')} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}><MoneyTicker value={r2(totalLeft + projTotal)} id={'debt-' + tab} /></div>
         {projTotal > 0 && <div className="muted small">{money(totalLeft)} en préstamos · {money(projTotal)} pendiente de proyectos</div>}
       </div>
@@ -210,17 +210,17 @@ export function Deudas() {
           <div className="card tap" style={st.done ? { opacity: 0.6 } : undefined} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>
             <div className="row between">
               <div className="row"><Avatar name={d.person} /><div><b style={{ fontWeight: 600 }}>{d.person}</b><div className="muted small">{d.concept || (tab === 'debo' ? 'Le debo' : 'Me debe')}</div></div></div>
-              {st.done ? <span className="pill green">Pagada</span> : st.overdue ? <span className="pill red">Atrasada</span> : st.next ? <span className="pill">{fmtDate(st.next)}</span> : null}
+              {st.done ? <span className="pill green">Pagada</span> : st.overdue ? <span className="pill red">Vencida</span> : st.next ? <span className="pill">{fmtDate(st.next)}</span> : null}
             </div>
             <div className="row between" style={{ margin: '16px 0 8px' }}><span className="num" style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(st.left)}</span><span className="muted small">de {money(d.total)}</span></div>
             <Bar pct={d.total ? st.paid / d.total * 100 : 0} color={tab === 'debo' ? 'var(--neg)' : 'var(--accent)'} />
-            {!st.done && !d.plan && d.due && <div className={'small ' + (st.overdue ? 'neg' : 'muted')} style={{ marginTop: 10 }}>{tab === 'debo' ? 'Quedaste en pagar' : 'Dijo que pagaría'} el {fmtDate(d.due)}{st.overdue ? ' · ya pasó' : ''}</div>}
+            {!st.done && !d.plan && d.due && <div className={'small ' + (st.overdue ? 'neg' : 'muted')} style={{ marginTop: 10 }}>{tab === 'debo' ? 'Fecha de pago acordada' : 'Fecha de pago acordada'}: {fmtDate(d.due)}{st.overdue ? ' · vencida' : ''}</div>}
             {!st.done && d.remind && <div className="muted small" style={{ marginTop: 4 }}>Recordatorio: {fmtDate(d.remind)}</div>}
             {st.cuota > 0 && !st.done && <div className="muted small" style={{ marginTop: 10 }}>Cuota {d.plan.freq}: <b className="num">{money(st.cuota)}</b> · {st.schedule.filter(s => s.done).length} de {d.plan.cuotas} pagadas</div>}
           </div>
         </BlurFade>
-      ))}</div> : (projPend.length ? null : <div className="card"><Empty e={tab === 'debo' ? '✅' : '🤝'}>{tab === 'debo' ? 'No debes nada' : 'Nadie te debe por ahora'}</Empty></div>)}
-      {projPend.length > 0 && <><div className="section-label">Pendiente de clientes</div>
+      ))}</div> : (projPend.length ? null : <div className="card"><Empty e={tab === 'debo' ? '✅' : '🤝'}>{tab === 'debo' ? 'No tienes deudas pendientes' : 'No tienes cobros pendientes'}</Empty></div>)}
+      {projPend.length > 0 && <><div className="section-label">Saldos pendientes de clientes</div>
         <div className="card"><div className="tx-list">{projPend.map(x => (
           <div className="tx" key={x.c.id} onClick={() => openSheet(() => <ClientDetail id={x.c.id} />)}>
             <Avatar name={x.c.name} /><div className="tx-main"><div className="tx-title">{x.c.name}</div><div className="tx-sub">{x.items.map(i => i.p.name).join(', ')}</div></div><span className="tx-amt num pos">{money(x.pending)}</span>
@@ -250,15 +250,15 @@ export function Informes() {
               <h2>{monthLabel(ym)} {ym === cur ? <span className="pill gold">En curso</span> : <span className="pill">Cerrado</span>}</h2>
               <p className="faint small" style={{ margin: '-8px 0 14px' }}>{periodRange(ym)} · {r.n} movimientos</p>
               <div className="row wrap" style={{ gap: 28, marginBottom: 8 }}>
-                <div><div className="muted small">Conseguiste</div><div className="num pos" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.m.incomeA)}</div></div>
-                <div><div className="muted small">Gastaste</div><div className="num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.spent)}</div></div>
-                <div><div className="muted small">A metas</div><div className="num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.m.dist)}</div></div>
+                <div><div className="muted small">Ingresos</div><div className="num pos" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.m.incomeA)}</div></div>
+                <div><div className="muted small">Gastos</div><div className="num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.spent)}</div></div>
+                <div><div className="muted small">Ahorro en metas</div><div className="num" style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{money(r.m.dist)}</div></div>
               </div>
               <div className="grid grid-3">{list3('Mayores ingresos', r.topInc, 'pos')}{list3('Mayores gastos', r.topExp, '')}{list3('Metas que más recibieron', r.topMeta, '')}</div>
             </div>
           </BlurFade>
         );
-      }) : <div className="card"><Empty e="📊">Cuando registres movimientos, aquí verás el resumen de cada mes.</Empty></div>}</div>
+      }) : <div className="card"><Empty e="📊">Aquí aparecerá el resumen mensual cuando registres movimientos.</Empty></div>}</div>
     </div>
   );
 }
@@ -276,7 +276,7 @@ export function Movimientos() {
     <div className="page">
       <div className="page-head"><div><h1>Movimientos</h1><p>{list.length} en {monthLabel(S.month)}</p></div><MonthNav /></div>
       <div className="chips" style={{ marginBottom: 14 }}>{fl('todo', 'Todo')}{fl('ingresos', 'Ingresos')}{fl('gastos', 'Gastos')}{fl('mover', 'Movimientos')}{fl('deudas', 'Deudas')}</div>
-      <div className="card"><div className="tx-list">{out.length ? out : <Empty e="🗓️">Nada registrado en este mes.</Empty>}</div></div>
+      <div className="card"><div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos registrados en este mes.</Empty>}</div></div>
     </div>
   );
 }

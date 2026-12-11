@@ -10,7 +10,7 @@ import { openSheet, closeSheet, toast } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
 import { SheetHead } from '@/components/kit.jsx';
 
-const KINDS = { income: 'Ingreso', expense: 'Gasto', transfer: 'Mover dinero' };
+const KINDS = { income: 'Ingreso', expense: 'Gasto', transfer: 'Transferir dinero' };
 
 export function startWizard(kind, preset = {}) {
   const d = { kind, date: todayISO(), note: '', to: 'principal', from: 'principal', rules: activeRules().map(r => r.id), newSourceType: 'variable', newCatGroup: 'necesario', ...preset };
@@ -24,8 +24,8 @@ function AccChips({ d, field, exclude, pick }) {
   const list = S.accounts.filter(a => a.id !== exclude).sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9));
   const s = acc(d[field]);
   const hint = (s?.kind === 'cash' || s?.kind === 'main') && field === 'to'
-    ? `Queda pendiente de distribuir: la app te dirá cuánto mover a cada meta y lo confirmas cuando lo hagas en tu banco.${s.kind === 'cash' ? ' Es efectivo, primero deposítalo.' : ''}`
-    : s?.kind === 'external' ? 'Este dinero no entra a tus cuentas: cuenta como cobrado, pero no suma a tu total.'
+    ? `Quedará pendiente de distribuir: la app te indicará cuánto transferir a cada meta y lo confirmas cuando lo hagas en tu banco.${s.kind === 'cash' ? ' Al ser efectivo, primero debes depositarlo.' : ''}`
+    : s?.kind === 'external' ? 'Este dinero no ingresa a tus cuentas: se registra como cobrado, pero no suma a tu total.'
       : s?.kind === 'project' && field === 'to' ? 'Queda separado en la cuenta del proyecto.' : '';
   return <>
     <div className="chips">{list.map(a => <button key={a.id} className={'chip ' + (d[field] === a.id ? 'sel' : '')} onClick={() => pick(field, a.id)}><Ico e={a.icon} />{a.name} <small className="num">{money(b[a.id])}</small></button>)}</div>
@@ -52,7 +52,7 @@ function amountStep(q) {
 
 const WIZ = {
   income: [
-    amountStep('¿Cuánto dinero entró?'),
+    amountStep('¿Cuánto dinero recibiste?'),
     {
       key: 'source', q: '¿De dónde viene?', when: d => !d.lockProject,
       body: (d, { bind, pick }) => <>
@@ -111,10 +111,10 @@ const WIZ = {
     { key: 'from', q: '¿De qué cuenta salió?', body: (d, h) => <><AccChips d={d} field="from" pick={h.pick} /><Details d={d} bind={h.bind} /></>, ok: d => !!acc(d.from) },
   ],
   transfer: [
-    amountStep('¿Cuánto vas a mover?'),
+    amountStep('¿Cuánto vas a transferir?'),
     { key: 'from', q: '¿Desde qué cuenta?', auto: true, body: (d, h) => <AccChips d={d} field="from" pick={h.pick} />, ok: d => !!acc(d.from) },
     {
-      key: 'to', q: '¿Hacia dónde?',
+      key: 'to', q: '¿A qué cuenta?',
       body: (d, h) => {
         const low = (acc(d.to)?.kind === 'meta' || acc(d.from)?.kind === 'meta') && num(d.amount) < MIN_META;
         return <><AccChips d={d} field="to" exclude={d.from} pick={h.pick} /><Details d={d} bind={h.bind} />{low && <p className="small neg" style={{ marginTop: 8 }}>Tu banco pide mínimo {money(MIN_META)} para mover a o desde una meta.</p>}</>;
@@ -152,7 +152,7 @@ function Wizard({ kind, init }) {
       save(); closeSheet(); toast(`Gasto de ${money(amount)} registrado`);
     } else {
       S.tx.push({ id: uid(), type: 'transfer', amount, from: dd.from, to: dd.to, date: dd.date, note: dd.note });
-      save(); closeSheet(); toast(`${money(amount)} movidos a ${accName(dd.to)}`);
+      save(); closeSheet(); toast(`${money(amount)} transferidos a ${accName(dd.to)}`);
     }
   };
   const next = (dd = dRef.current) => {

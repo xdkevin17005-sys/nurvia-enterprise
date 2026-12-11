@@ -25,7 +25,7 @@ export const sayConfirm = text => { const r = parseSay(text); if (r) openSheet((
 const COMMANDS = () => [
   { ico: '💸', t: 'Registrar ingreso', k: 'ingreso entrada cobrar', run: () => startWizard('income') },
   { ico: '🛒', t: 'Registrar gasto', k: 'gasto pagar compra', run: () => startWizard('expense') },
-  { ico: '⇄', t: 'Mover dinero entre cuentas', k: 'transferir meta mover', run: () => startWizard('transfer') },
+  { ico: '⇄', t: 'Transferir dinero entre cuentas', k: 'transferir meta mover', run: () => startWizard('transfer') },
   { ico: '📌', t: 'Ingresos fijos de hoy', k: 'fijos tania yomaira paola', run: () => openSheet(() => <FixedIncome />) },
   { ico: '🎯', t: 'Distribuir a mis metas', k: 'repartir efectivo pagate primero distribuir', run: () => openSheet(() => <DistPlan />) },
   { ico: '📁', t: 'Nuevo proyecto', k: 'curso proyecto crear', run: () => openSheet(() => <ProjectForm />) },
@@ -71,7 +71,7 @@ function Palette() {
           </Command.Group>
         ))}
       </Command.List>
-      <p className="faint small" style={{ margin: '12px 4px 0' }}>Escribe «Ana me pagó 25» o «gasté 4 en pelo» para registrar. Atajo Ctrl K.</p>
+      <p className="faint small" style={{ margin: '12px 4px 0' }}>Escribe, por ejemplo, «Ana me pagó 25» o «gasté 4 en pelo» para registrarlo. Atajo: Ctrl K.</p>
     </Command>
   );
 }

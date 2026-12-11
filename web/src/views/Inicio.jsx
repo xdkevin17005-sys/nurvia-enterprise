@@ -32,7 +32,7 @@ export default function Inicio() {
 
   return (
     <div className="page">
-      <div className="page-head"><div><p className="eyebrow">Periodo {periodRange(S.month)}</p><h1>Tu dinero hoy</h1></div></div>
+      <div className="page-head"><div><p className="eyebrow">Periodo {periodRange(S.month)}</p><h1>Resumen financiero</h1></div></div>
       <div className="grid grid-2">
         <div className="grid">
           <BlurFade delay={dl()} offset={10} blur="10px">
@@ -46,14 +46,14 @@ export default function Inicio() {
               </div>
               <div className="label">Patrimonio total</div>
               <div className="total"><MoneyTicker value={neto} id="total" /></div>
-              <div className="small" style={{ opacity: 0.75, marginTop: 2 }}>{money(total)} en tus cuentas{meDeben > 0 ? ` · +${money(meDeben)} que te deben` : ''}{debo > 0 ? ` · −${money(debo)} que debes` : ''}</div>
+              <div className="small" style={{ opacity: 0.75, margin: '2px 0 16px' }}>{money(total)} en tus cuentas{meDeben > 0 ? ` · +${money(meDeben)} por cobrar` : ''}{debo > 0 ? ` · −${money(debo)} por pagar` : ''}</div>
               <div className="hero-split">
                 <div><b><MoneyTicker value={b.principal ?? 0} id="principal" /></b><span>{accName('principal')}</span></div>
                 <div><b><MoneyTicker value={metasSum} id="metas" /></b><span>En {metas.length} metas</span></div>
                 {projAccs.length > 0 && <div><b className="num">{money(r2(projAccs.reduce((a, p) => a + b[p.id], 0)))}</b><span>En proyectos</span></div>}
                 {b.efectivo !== undefined && <div><b className="num">{money(b.efectivo)}</b><span>Efectivo</span></div>}
-                {meDeben > 0 && <div><b className="num">+{money(meDeben)}</b><span>Me deben</span></div>}
-                {debo > 0 && <div><b className="num">−{money(debo)}</b><span>Debo</span></div>}
+                {meDeben > 0 && <div><b className="num">+{money(meDeben)}</b><span>Por cobrar</span></div>}
+                {debo > 0 && <div><b className="num">−{money(debo)}</b><span>Por pagar</span></div>}
               </div>
             </section>
           </BlurFade>
@@ -62,21 +62,21 @@ export default function Inicio() {
             <div className="quick">
               <button onClick={() => startWizard('income')}><span className="qi"><Ico e="💸" /></span>Ingreso</button>
               <button onClick={() => startWizard('expense')}><span className="qi"><Ico e="🛒" /></span>Gasto</button>
-              <button onClick={() => startWizard('transfer')}><span className="qi"><Ico e="⇄" /></span>Mover</button>
-              <button onClick={() => openSheet(() => <FixedIncome />)}><span className="qi"><Ico e="📌" /></span>Fijos de hoy</button>
+              <button onClick={() => startWizard('transfer')}><span className="qi"><Ico e="⇄" /></span>Transferir</button>
+              <button onClick={() => openSheet(() => <FixedIncome />)}><span className="qi"><Ico e="📌" /></span>Ingresos fijos</button>
             </div>
           </BlurFade>
 
           <BlurFade delay={dl()}>
-            <button className="searchbar" onClick={openPalette}><Search /><span>Busca o escribe «gasté 5 en comida»</span><kbd>Ctrl K</kbd></button>
+            <button className="searchbar" onClick={openPalette}><Search /><span>Buscar o registrar, por ejemplo «gasté 5 en comida»</span><kbd>Ctrl K</kbd></button>
           </BlurFade>
 
           {pend > 0 && (
             <BlurFade delay={dl()}>
               <SpotlightCard className="card" style={{ "--spotlight-card-surface": "rgba(59,130,246,.07)", "--spotlight-card-border": "rgba(96,165,250,.28)", "--spotlight-card-shadow": "none" }} spotlightColor="#60a5fa" intensity={0.12}>
                 <h2><Ico e="🎯" />Por distribuir <span className="end num pos">{money(pend)}</span></h2>
-                <p className="muted small" style={{ margin: '-6px 0 14px' }}>Mira cuánto va a cada meta, muévelo en tu banco y luego confírmalo aquí.</p>
-                <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver cuánto va a cada meta</button>
+                <p className="muted small" style={{ margin: '-6px 0 14px' }}>Revisa cuánto corresponde a cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
+                <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver distribución</button>
               </SpotlightCard>
             </BlurFade>
           )}
@@ -84,11 +84,11 @@ export default function Inicio() {
           {cobros.length > 0 && (
             <BlurFade delay={dl()}>
               <div className="card">
-                <h2><Ico e="🤝" />Toca cobrar <span className="end num pos">{money(r2(cobros.reduce((a, x) => a + x.st.left, 0)))}</span></h2>
+                <h2><Ico e="🤝" />Cobros pendientes <span className="end num pos">{money(r2(cobros.reduce((a, x) => a + x.st.left, 0)))}</span></h2>
                 {cobros.map(({ d, st }) => (
                   <div className="tx" key={d.id} onClick={() => openSheet(() => <DebtDetail id={d.id} />)}>
                     <div className="tx-ico"><Ico e="🔔" /></div>
-                    <div className="tx-main"><div className="tx-title">{d.person}</div><div className="tx-sub">{d.concept ? d.concept + ' · ' : ''}{st.next ? (st.overdue ? `Dijo que pagaría el ${fmtDate(st.next)}` : `Paga el ${fmtDate(st.next)}`) : `Recordatorio del ${fmtDate(d.remind)}`}</div></div>
+                    <div className="tx-main"><div className="tx-title">{d.person}</div><div className="tx-sub">{d.concept ? d.concept + ' · ' : ''}{st.next ? (st.overdue ? `Vencido: acordado para el ${fmtDate(st.next)}` : `Pago acordado para el ${fmtDate(st.next)}`) : `Recordatorio programado: ${fmtDate(d.remind)}`}</div></div>
                     <span className="tx-amt num pos">{money(st.left)}</span>
                   </div>
                 ))}
@@ -114,16 +114,16 @@ export default function Inicio() {
           {S.tx.length === 0 && (
             <BlurFade delay={dl()}>
               <div className="card">
-                <h2>Empecemos</h2>
-                <p className="muted" style={{ margin: '0 0 14px' }}>Pon cuánto tienes ahora mismo en cada cuenta para que los saldos cuadren con tu banco.</p>
-                <button className="btn btn-primary" onClick={() => go('cuentas')}>Poner mis saldos</button>
+                <h2>Configuración inicial</h2>
+                <p className="muted" style={{ margin: '0 0 14px' }}>Registra el saldo actual de cada cuenta para que coincida con tu banco.</p>
+                <button className="btn btn-primary" onClick={() => go('cuentas')}>Registrar saldos</button>
               </div>
             </BlurFade>
           )}
 
           <BlurFade delay={dl()}>
             <div className="card">
-              <h2>Tu mes <MonthNav /></h2>
+              <h2>Resumen del mes <MonthNav /></h2>
               <p className="faint small" style={{ margin: '-8px 0 12px' }}>Periodo {periodRange(S.month)}{S.month === ymOf(todayISO()) ? ' · en curso' : ''}</p>
               <div className="stackbar">{segs.map((s, i) => <span key={i} style={{ flexGrow: s.v, background: s.c }} />)}</div>
               <div className="flow-line" style={{ paddingTop: 2 }}><span className="lbl">Ingresos</span><span className="num pos">{money(m.incomeA)}</span></div>
@@ -153,20 +153,20 @@ export default function Inicio() {
                       {a.goal ? <div style={{ marginTop: 8 }}><Bar pct={pct} color={a.color} /></div> : null}
                     </div>
                   );
-                }) : <p className="muted">Aún no tienes metas.</p>}
+                }) : <p className="muted">Todavía no tienes metas registradas.</p>}
               </div>
             </div>
           </BlurFade>
           <BlurFade delay={dl()}>
             <div className="grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-              <div className="card tap" onClick={() => go('deudas', null, 'medeben')}><div className="muted small">Me deben</div><div className="num pos" style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(meDeben)}</div></div>
-              <div className="card tap" onClick={() => go('deudas', null, 'debo')}><div className="muted small">Yo debo</div><div className={'num ' + (debo > 0 ? 'neg' : '')} style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(debo)}</div></div>
+              <div className="card tap" onClick={() => go('deudas', null, 'medeben')}><div className="muted small">Por cobrar</div><div className="num pos" style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(meDeben)}</div></div>
+              <div className="card tap" onClick={() => go('deudas', null, 'debo')}><div className="muted small">Por pagar</div><div className={'num ' + (debo > 0 ? 'neg' : '')} style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-.02em' }}>{money(debo)}</div></div>
             </div>
           </BlurFade>
           <BlurFade delay={dl()}>
             <div className="card">
               <h2>Últimos movimientos <a className="link end" href="#movimientos" onClick={e => { e.preventDefault(); go('movimientos'); }}>Ver todo <ArrowRight size={14} /></a></h2>
-              <div className="tx-list">{recent.length ? recent.map(t => <TxRow key={t.id} t={t} />) : <Empty e="🌱">Registra tu primer ingreso con el botón de más.</Empty>}</div>
+              <div className="tx-list">{recent.length ? recent.map(t => <TxRow key={t.id} t={t} />) : <Empty e="🌱">Registra tu primer ingreso con el botón «Registrar».</Empty>}</div>
             </div>
           </BlurFade>
         </div>
