@@ -1,0 +1,1777 @@
+{
+ "total": 96,
+ "global_antes": 14,
+ "global_despues": 79,
+ "completa_antes": 0,
+ "completa_despues": 100,
+ "completa_despues_sin_semilla": 100,
+ "edad": {
+  "18-24": {
+   "n": 14,
+   "antes": 22,
+   "despues": 83,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "65-79": {
+   "n": 20,
+   "antes": 0,
+   "despues": 71,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "35-49": {
+   "n": 16,
+   "antes": 28,
+   "despues": 88,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "50-64": {
+   "n": 15,
+   "antes": 8,
+   "despues": 82,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "80+": {
+   "n": 16,
+   "antes": 0,
+   "despues": 65,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "25-34": {
+   "n": 15,
+   "antes": 29,
+   "despues": 89,
+   "completa_antes": 0,
+   "completa_despues": 100
+  }
+ },
+ "tec": {
+  "media": {
+   "n": 39,
+   "antes": 18,
+   "despues": 83,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "alta": {
+   "n": 26,
+   "antes": 24,
+   "despues": 89,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "baja": {
+   "n": 31,
+   "antes": 0,
+   "despues": 66,
+   "completa_antes": 0,
+   "completa_despues": 100
+  }
+ },
+ "eco": {
+  "freelance/variable": {
+   "n": 13,
+   "antes": 17,
+   "despues": 79,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "estudiante sin ingreso fijo": {
+   "n": 15,
+   "antes": 13,
+   "despues": 84,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "jubilado": {
+   "n": 23,
+   "antes": 0,
+   "despues": 70,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "ingreso alto/inversionista": {
+   "n": 14,
+   "antes": 21,
+   "despues": 76,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "sueldo medio": {
+   "n": 10,
+   "antes": 12,
+   "despues": 80,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "sueldo bajo": {
+   "n": 14,
+   "antes": 31,
+   "despues": 91,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "endeudado": {
+   "n": 7,
+   "antes": 6,
+   "despues": 78,
+   "completa_antes": 0,
+   "completa_despues": 100
+  }
+ },
+ "cond": {
+  "ninguna": {
+   "n": 8,
+   "antes": 21,
+   "despues": 76,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "baja visión": {
+   "n": 9,
+   "antes": 2,
+   "despues": 71,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "temblor en manos": {
+   "n": 8,
+   "antes": 19,
+   "despues": 85,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "daltonismo": {
+   "n": 12,
+   "antes": 13,
+   "despues": 83,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "quisquilloso": {
+   "n": 8,
+   "antes": 3,
+   "despues": 73,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "apurado": {
+   "n": 10,
+   "antes": 12,
+   "despues": 78,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "desconfía de la tecnología": {
+   "n": 10,
+   "antes": 9,
+   "despues": 70,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "lector de pantalla": {
+   "n": 9,
+   "antes": 8,
+   "despues": 83,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "teléfono pequeño 320px": {
+   "n": 4,
+   "antes": 36,
+   "despues": 88,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "solo usa PC": {
+   "n": 7,
+   "antes": 37,
+   "despues": 90,
+   "completa_antes": 0,
+   "completa_despues": 100
+  },
+  "usa el teléfono bajo el sol": {
+   "n": 11,
+   "antes": 10,
+   "despues": 79,
+   "completa_antes": 0,
+   "completa_despues": 100
+  }
+ },
+ "afect": [
+  [
+   "contraste",
+   "Texto gris y botones con contraste bajo (192 fallos axe)",
+   3,
+   "abierto",
+   "resuelto",
+   65
+  ],
+  [
+   "letra",
+   "Letras de menos de 12 px (28 elementos)",
+   2,
+   "abierto",
+   "resuelto",
+   54
+  ],
+  [
+   "botones",
+   "Botones menores de 44 px (61 → 22; los que quedan miden 36–40 px)",
+   2,
+   "abierto",
+   "parcial",
+   44
+  ],
+  [
+   "scroll",
+   "Inicio se movía de lado en el teléfono",
+   2,
+   "abierto",
+   "resuelto",
+   93
+  ],
+  [
+   "monto",
+   "Al registrar un gasto en el teléfono el teclado no aparecía: escribir no hacía nada",
+   3,
+   "abierto",
+   "resuelto",
+   93
+  ],
+  [
+   "foco",
+   "Al moverse con teclado la barra inferior tapaba la fila",
+   2,
+   "abierto",
+   "resuelto",
+   17
+  ],
+  [
+   "lector",
+   "Encabezados desordenados y roles inválidos",
+   3,
+   "abierto",
+   "resuelto",
+   9
+  ],
+  [
+   "borrar",
+   "Borrar sin pedir confirmación",
+   2,
+   "abierto",
+   "resuelto",
+   100
+  ],
+  [
+   "ajustes",
+   "Ajustes: todo abierto, mucho scroll",
+   1,
+   "abierto",
+   "resuelto",
+   43
+  ],
+  [
+   "movimiento",
+   "Animaciones de números (mareo)",
+   1,
+   "resuelto",
+   "resuelto",
+   38
+  ],
+  [
+   "pasos",
+   "Registrar un gasto toma 5–6 toques",
+   1,
+   "abierto",
+   "parcial",
+   24
+  ],
+  [
+   "jerga",
+   "Jerga: «Págate primero», «Patrimonio», «Periodo 5 dic–4 ene», «Entre cuentas», «Ajuste de saldo»",
+   2,
+   "abierto",
+   "parcial",
+   61
+  ],
+  [
+   "semilla",
+   "Usuario nuevo ve la configuración de Kevin: «Banco Guayaquil», «Diezmo», «Claude $23», «Enterprise»",
+   3,
+   "abierto",
+   "resuelto",
+   100
+  ],
+  [
+   "guia",
+   "No hay recorrido de bienvenida; solo la tarjeta «Configuración inicial»",
+   2,
+   "abierto",
+   "abierto",
+   39
+  ],
+  [
+   "iconos",
+   "Íconos de arriba sin texto en el teléfono",
+   1,
+   "abierto",
+   "abierto",
+   46
+  ],
+  [
+   "oscuro",
+   "Solo modo oscuro",
+   1,
+   "abierto",
+   "abierto",
+   33
+  ],
+  [
+   "sync",
+   "Sincronizar entre aparatos exige un token de GitHub",
+   2,
+   "abierto",
+   "abierto",
+   27
+  ],
+  [
+   "inversion",
+   "No registra inversiones ni varias monedas",
+   2,
+   "abierto",
+   "abierto",
+   15
+  ],
+  [
+   "deuda",
+   "No hay plan de pago de deudas (bola de nieve, intereses)",
+   2,
+   "abierto",
+   "abierto",
+   7
+  ],
+  [
+   "confianza",
+   "No explica dónde se guardan los datos ni si es seguro",
+   2,
+   "abierto",
+   "parcial",
+   47
+  ]
+ ],
+ "personas": [
+  {
+   "id": 1,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "freelance/variable",
+   "cond": "ninguna",
+   "antes": 35,
+   "despues": 87.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 2,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 75.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 3,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "temblor en manos",
+   "antes": 30,
+   "despues": 90.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 4,
+   "edad": "50-64",
+   "tec": "alta",
+   "eco": "freelance/variable",
+   "cond": "daltonismo",
+   "antes": 20,
+   "despues": 97.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 5,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 6,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "apurado",
+   "antes": 0,
+   "despues": 62.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 7,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "desconfía de la tecnología",
+   "antes": 10,
+   "despues": 65.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 8,
+   "edad": "25-34",
+   "tec": "baja",
+   "eco": "freelance/variable",
+   "cond": "lector de pantalla",
+   "antes": 0,
+   "despues": 67.5,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 9,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "teléfono pequeño 320px",
+   "antes": 30,
+   "despues": 80,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 10,
+   "edad": "50-64",
+   "tec": "alta",
+   "eco": "ingreso alto/inversionista",
+   "cond": "solo usa PC",
+   "antes": 30,
+   "despues": 90,
+   "bloq_antes": [
+    "contraste",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 11,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 0,
+   "despues": 75.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 12,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "ninguna",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 13,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "sueldo medio",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 14,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "ingreso alto/inversionista",
+   "cond": "temblor en manos",
+   "antes": 30,
+   "despues": 85.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 15,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "freelance/variable",
+   "cond": "daltonismo",
+   "antes": 30,
+   "despues": 97.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 16,
+   "edad": "50-64",
+   "tec": "baja",
+   "eco": "ingreso alto/inversionista",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 55.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 17,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "apurado",
+   "antes": 0,
+   "despues": 77.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 18,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "desconfía de la tecnología",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 19,
+   "edad": "18-24",
+   "tec": "baja",
+   "eco": "freelance/variable",
+   "cond": "lector de pantalla",
+   "antes": 0,
+   "despues": 67.5,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 20,
+   "edad": "25-34",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "teléfono pequeño 320px",
+   "antes": 30,
+   "despues": 80,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 21,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "sueldo bajo",
+   "cond": "solo usa PC",
+   "antes": 65,
+   "despues": 100,
+   "bloq_antes": [
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 22,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "sueldo medio",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 10,
+   "despues": 85,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 23,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "ninguna",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 24,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 25,
+   "edad": "18-24",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "temblor en manos",
+   "antes": 40,
+   "despues": 95.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 26,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "daltonismo",
+   "antes": 35,
+   "despues": 100,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 27,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "quisquilloso",
+   "antes": 25,
+   "despues": 90.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 28,
+   "edad": "50-64",
+   "tec": "baja",
+   "eco": "sueldo medio",
+   "cond": "apurado",
+   "antes": 0,
+   "despues": 67.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 29,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "desconfía de la tecnología",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 30,
+   "edad": "80+",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "lector de pantalla",
+   "antes": 0,
+   "despues": 75.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 31,
+   "edad": "18-24",
+   "tec": "alta",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "teléfono pequeño 320px",
+   "antes": 40,
+   "despues": 95.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 32,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "ingreso alto/inversionista",
+   "cond": "solo usa PC",
+   "antes": 55,
+   "despues": 90,
+   "bloq_antes": [
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 33,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 30,
+   "despues": 95,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 34,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "sueldo bajo",
+   "cond": "solo usa PC",
+   "antes": 40,
+   "despues": 100,
+   "bloq_antes": [
+    "contraste",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 35,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 36,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 37,
+   "edad": "18-24",
+   "tec": "alta",
+   "eco": "endeudado",
+   "cond": "lector de pantalla",
+   "antes": 5,
+   "despues": 85.0,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 38,
+   "edad": "25-34",
+   "tec": "media",
+   "eco": "sueldo medio",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 20,
+   "despues": 85,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 39,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "sueldo medio",
+   "cond": "apurado",
+   "antes": 30,
+   "despues": 87.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 40,
+   "edad": "50-64",
+   "tec": "baja",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "lector de pantalla",
+   "antes": 0,
+   "despues": 80.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 41,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "freelance/variable",
+   "cond": "daltonismo",
+   "antes": 0,
+   "despues": 57.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 42,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "sueldo medio",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 55.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 43,
+   "edad": "18-24",
+   "tec": "alta",
+   "eco": "freelance/variable",
+   "cond": "desconfía de la tecnología",
+   "antes": 25,
+   "despues": 82.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 44,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "desconfía de la tecnología",
+   "antes": 30,
+   "despues": 85.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 45,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "endeudado",
+   "cond": "desconfía de la tecnología",
+   "antes": 10,
+   "despues": 70.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 46,
+   "edad": "65-79",
+   "tec": "alta",
+   "eco": "freelance/variable",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 72.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 47,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "solo usa PC",
+   "antes": 5,
+   "despues": 80.0,
+   "bloq_antes": [
+    "contraste",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 48,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "temblor en manos",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 49,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "sueldo bajo",
+   "cond": "solo usa PC",
+   "antes": 65,
+   "despues": 100,
+   "bloq_antes": [
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 50,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "freelance/variable",
+   "cond": "teléfono pequeño 320px",
+   "antes": 45,
+   "despues": 97.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 51,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "endeudado",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 10,
+   "despues": 80.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 52,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "sueldo medio",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 10,
+   "despues": 85,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 53,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "desconfía de la tecnología",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 54,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "desconfía de la tecnología",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 55,
+   "edad": "18-24",
+   "tec": "baja",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "daltonismo",
+   "antes": 5,
+   "despues": 80.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 56,
+   "edad": "25-34",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "apurado",
+   "antes": 30,
+   "despues": 92.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 57,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "ninguna",
+   "antes": 40,
+   "despues": 95.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 58,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 75,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 59,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "daltonismo",
+   "antes": 0,
+   "despues": 80.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 60,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 61,
+   "edad": "18-24",
+   "tec": "alta",
+   "eco": "ingreso alto/inversionista",
+   "cond": "apurado",
+   "antes": 30,
+   "despues": 87.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 62,
+   "edad": "25-34",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "lector de pantalla",
+   "antes": 15,
+   "despues": 95.0,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 63,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "sueldo medio",
+   "cond": "lector de pantalla",
+   "antes": 25,
+   "despues": 100,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 64,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "temblor en manos",
+   "antes": 5,
+   "despues": 90.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 65,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 66,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "ingreso alto/inversionista",
+   "cond": "ninguna",
+   "antes": 0,
+   "despues": 45.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 67,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "apurado",
+   "antes": 20,
+   "despues": 77.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 68,
+   "edad": "25-34",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "ninguna",
+   "antes": 30,
+   "despues": 80,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 69,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 30,
+   "despues": 95,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 70,
+   "edad": "50-64",
+   "tec": "alta",
+   "eco": "endeudado",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 80.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 71,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "sueldo bajo",
+   "cond": "daltonismo",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 72,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "sueldo bajo",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 73,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "freelance/variable",
+   "cond": "daltonismo",
+   "antes": 20,
+   "despues": 87.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 74,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "endeudado",
+   "cond": "daltonismo",
+   "antes": 15,
+   "despues": 85.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 75,
+   "edad": "35-49",
+   "tec": "baja",
+   "eco": "sueldo medio",
+   "cond": "apurado",
+   "antes": 5,
+   "despues": 67.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 76,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "quisquilloso",
+   "antes": 0,
+   "despues": 90.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 77,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "solo usa PC",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 78,
+   "edad": "80+",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "apurado",
+   "antes": 0,
+   "despues": 72.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 79,
+   "edad": "65-79",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "baja visión",
+   "antes": 0,
+   "despues": 75.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 80,
+   "edad": "25-34",
+   "tec": "media",
+   "eco": "sueldo bajo",
+   "cond": "daltonismo",
+   "antes": 35,
+   "despues": 100,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 81,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "ninguna",
+   "antes": 30,
+   "despues": 80,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 82,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "endeudado",
+   "cond": "apurado",
+   "antes": 0,
+   "despues": 82.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 83,
+   "edad": "65-79",
+   "tec": "media",
+   "eco": "jubilado",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 0,
+   "despues": 75.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 84,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "daltonismo",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 85,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "freelance/variable",
+   "cond": "desconfía de la tecnología",
+   "antes": 15,
+   "despues": 72.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 86,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "baja visión",
+   "antes": 20,
+   "despues": 95,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 87,
+   "edad": "35-49",
+   "tec": "alta",
+   "eco": "sueldo medio",
+   "cond": "lector de pantalla",
+   "antes": 25,
+   "despues": 100,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 88,
+   "edad": "50-64",
+   "tec": "media",
+   "eco": "estudiante sin ingreso fijo",
+   "cond": "temblor en manos",
+   "antes": 5,
+   "despues": 90.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 89,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "temblor en manos",
+   "antes": 0,
+   "despues": 70.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 90,
+   "edad": "80+",
+   "tec": "baja",
+   "eco": "jubilado",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 91,
+   "edad": "18-24",
+   "tec": "media",
+   "eco": "ingreso alto/inversionista",
+   "cond": "lector de pantalla",
+   "antes": 5,
+   "despues": 80,
+   "bloq_antes": [
+    "monto",
+    "lector",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 92,
+   "edad": "25-34",
+   "tec": "alta",
+   "eco": "sueldo bajo",
+   "cond": "temblor en manos",
+   "antes": 40,
+   "despues": 95.0,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 93,
+   "edad": "35-49",
+   "tec": "media",
+   "eco": "freelance/variable",
+   "cond": "ninguna",
+   "antes": 35,
+   "despues": 87.5,
+   "bloq_antes": [
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 94,
+   "edad": "50-64",
+   "tec": "baja",
+   "eco": "endeudado",
+   "cond": "usa el teléfono bajo el sol",
+   "antes": 0,
+   "despues": 65.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 95,
+   "edad": "65-79",
+   "tec": "baja",
+   "eco": "freelance/variable",
+   "cond": "desconfía de la tecnología",
+   "antes": 0,
+   "despues": 57.5,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  },
+  {
+   "id": 96,
+   "edad": "80+",
+   "tec": "alta",
+   "eco": "jubilado",
+   "cond": "daltonismo",
+   "antes": 0,
+   "despues": 75.0,
+   "bloq_antes": [
+    "contraste",
+    "monto",
+    "semilla"
+   ],
+   "bloq_despues": []
+  }
+ ]
+}

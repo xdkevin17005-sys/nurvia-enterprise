@@ -44,7 +44,7 @@ function amountStep(q) {
     key: 'amount', q,
     body: (d, { bind, pick }) => <>
       <div className="amount-input"><span>$</span><input data-autofocus type="text" inputMode="decimal" placeholder="0" autoComplete="off" value={d.amount || ''} onChange={e => bind('amount', e.target.value)} aria-label="Monto" /></div>
-      {d.kind === 'income' && <div className="presets">{[5, 10, 15, 20, 50].map(v => <button key={v} className={'chip ' + (num(d.amount) === v ? 'sel' : '')} onClick={() => pick('amount', String(v), true)}>${v}</button>)}</div>}
+      {<div className="presets">{(d.kind === 'income' ? [5, 10, 15, 20, 50] : [1, 2, 5, 10, 20]).map(v => <button key={v} className={'chip ' + (num(d.amount) === v ? 'sel' : '')} onClick={() => pick('amount', String(v), true)}>${v}</button>)}</div>}
     </>,
     ok: d => num(d.amount) > 0,
   };
@@ -135,8 +135,9 @@ function Wizard({ kind, init }) {
   const bodyRef = useRef(null);
 
   useEffect(() => {
-    if (!matchMedia('(min-width: 900px)').matches) return;
-    const t = setTimeout(() => bodyRef.current?.querySelector('[data-autofocus]')?.focus(), 80);
+    // en el teléfono espera a que termine de abrirse la hoja y abre el teclado en el monto
+    const desk = matchMedia('(min-width: 900px)').matches;
+    const t = setTimeout(() => bodyRef.current?.querySelector('[data-autofocus]')?.focus({ preventScroll: true }), desk ? 80 : 380);
     return () => clearTimeout(t);
   }, [i]);
 

@@ -34,14 +34,14 @@ export function Cuentas() {
           </div>
           <div className={'acc-bal ' + (b[a.id] < 0 ? 'neg' : '')}><MoneyTicker value={b[a.id]} id={'acc-' + a.id} /></div>
           <div className="acc-foot">
-            {a.goal ? <><div className="row between small muted"><span>Meta {money(a.goal)}</span><span className="num">{Math.round(pct)}%</span></div><Bar pct={pct} color={a.color} /></> : <div className="faint small">Sin monto objetivo</div>}
+            {a.goal ? <><div className="row between small muted"><span>{b[a.id] >= a.goal ? 'Meta cumplida' : `Meta ${money(a.goal)}`}</span><span className="num">{Math.round(pct)}%</span></div><Bar pct={pct} color={a.color} /></> : <div className="faint small">Sin monto objetivo</div>}
           </div>
         </SpotlightCard>
       </BlurFade>
     );
   };
   const sum = list => r2(list.reduce((x, a) => x + b[a.id], 0));
-  const sec = (title, list) => list.length ? <><div className="acc-sum"><h3>{title}</h3><span className="num">{money(sum(list))}</span></div><div className="acc-cards">{list.map(card)}</div></> : null;
+  const sec = (title, list) => list.length ? <><div className="acc-sum"><h2>{title}</h2><span className="num">{money(sum(list))}</span></div><div className="acc-cards">{list.map(card)}</div></> : null;
   const main = S.accounts.filter(a => a.kind === 'main'), cash = S.accounts.filter(a => a.kind === 'cash');
   const metas = S.accounts.filter(a => a.kind === 'meta');
   const liquid = [...main, ...cash];
@@ -51,7 +51,7 @@ export function Cuentas() {
         <div><h1>Cuentas y metas</h1><p>Total <b className="num">{money(totalOwn(b))}</b></p></div>
         <div className="row"><button className="btn btn-sm" onClick={() => startWizard('transfer')}><ArrowLeftRight />Mover</button><button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <AccountForm />)}><Plus />Meta</button></div>
       </div>
-      <div className="acc-sum"><h3>Dinero disponible</h3><span className="num">{money(sum(liquid))}</span></div>
+      <div className="acc-sum"><h2>Dinero disponible</h2><span className="num">{money(sum(liquid))}</span></div>
       <div className="acc-hero-grid">
         {main.map(a => (
           <BlurFade key={a.id}>

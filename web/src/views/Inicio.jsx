@@ -58,7 +58,7 @@ export default function Inicio() {
 
   const heroCard = (
     <BlurFade delay={dl()} offset={10} blur="10px" style={{ order: 1 }}>
-      <section className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver movimientos">
+      <div className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver movimientos">
         <div className="hero-bg">
           <MeshGradient style={{ width: '100%', height: '100%' }} colors={['#000000', '#0a2a66', '#0a84ff', '#1b1464', '#5e5ce6']} distortion={0.7} swirl={0.3} speed={reduce ? 0 : 0.12} />
         </div>
@@ -75,7 +75,8 @@ export default function Inicio() {
             {projAccs.length > 0 && <div className="hg-r"><span><Ico e="📁" size={14} />En proyectos</span><span className="num">{money(projSum)}</span></div>}
           </div>
         </div>
-      </section>
+        <p className="hero-note">{money(total)} en tus cuentas{meDeben > 0 ? ` + ${money(meDeben)} que te deben` : ''}{debo > 0 ? ` − ${money(debo)} que debes` : ''}</p>
+      </div>
     </BlurFade>
   );
 
@@ -93,7 +94,7 @@ export default function Inicio() {
   const distCard = pend > 0 && (
     <BlurFade delay={dl()} style={{ order: 3 }}>
       <SpotlightCard className="card" style={{ '--spotlight-card-surface': 'rgba(59,130,246,.07)', '--spotlight-card-border': 'rgba(96,165,250,.28)', '--spotlight-card-shadow': 'none' }} spotlightColor="#60a5fa" intensity={0.12}>
-        <h2><Ico e="🎯" />Por distribuir <span className="end num pos">{money(pend)}</span></h2>
+        <h2><Ico e="🎯" />Dinero por repartir <span className="end num pos">{money(pend)}</span></h2>
         <p className="muted small" style={{ margin: '-6px 0 14px' }}>Revisa cuánto corresponde a cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
         <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Ver distribución</button>
       </SpotlightCard>
@@ -140,7 +141,7 @@ export default function Inicio() {
           return (
             <button key={a.id} className="meta-tile" onClick={() => openSheet(() => <AccountForm id={a.id} />)}>
               {pct !== null ? <Ring pct={pct} color={a.color} /> : <div className="acc-ico" style={{ background: a.color + '1f', color: a.color, width: 44, height: 44 }}><Ico e={a.icon} /></div>}
-              <div className="tx-main"><div className="meta-name">{a.name}</div><div className="num meta-v">{money(b[a.id])}</div>{a.goal > 0 && <div className="faint xs">de {money(a.goal)} · faltan {money(Math.max(0, r2(a.goal - b[a.id])))}</div>}</div>
+              <div className="tx-main"><div className="meta-name">{a.name}</div><div className="num meta-v">{money(b[a.id])}</div>{a.goal > 0 && <div className="faint xs">{b[a.id] >= a.goal ? `Meta cumplida · ${money(a.goal)}` : `de ${money(a.goal)} · faltan ${money(r2(a.goal - b[a.id]))}`}</div>}</div>
             </button>
           );
         })}</div> : <p className="muted">Todavía no tienes metas registradas.</p>}
@@ -160,7 +161,7 @@ export default function Inicio() {
         </div>
         {flow.length ? <Donut items={flow} center={money(m.incomeA)} sub="ingresos del mes" size={156} /> : <Empty e="📊">Aún no hay movimientos en este mes.</Empty>}
         <div className={'month-saldo ' + (m.saldo >= 0 ? 'ok' : 'bad')}>
-          <span>{m.saldo >= 0 ? 'Te queda libre este mes' : 'Gastaste más de lo que quedó libre'}</span><b className="num">{money(m.saldo)}</b>
+          <span>{m.saldo >= 0 ? 'Te queda libre este mes' : 'Usaste más de lo que entró este mes (salió de meses anteriores)'}</span><b className="num">{money(m.saldo)}</b>
         </div>
         <button className="link mt" onClick={() => setDetail(v => !v)}>{detail ? 'Ocultar detalle' : 'Ver detalle'} <ChevronDown size={14} style={{ transform: detail ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
         {detail && <div style={{ marginTop: 8 }}>
@@ -170,7 +171,7 @@ export default function Inicio() {
           {m.byRule.filter(r => r.pct > 0 || r.amount > 0).map(r => <div className="flow-line sub" key={r.id}><span className="lbl"><i className="dot" style={{ background: acc(r.accountId)?.color || '#888' }} />{r.name} <span className="faint">{r.pct}%</span></span><span className="num">{money(r.amount)}</span></div>)}
           <div className="flow-line total"><span className="lbl">Gastos</span><span className="num">-{money(m.expTotal)}</span></div>
           {m.byGroup.map(g => <div className="flow-line sub" key={g.g}><span className="lbl"><i className="dot" style={{ background: g.color }} />{g.name}</span><span className="num">{money(g.amount)}</span></div>)}
-          {m.viaExternal > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.viaExternal)} cobrados a la cuenta de mami, no suman a tus ingresos.</p>}
+          {m.viaExternal > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.viaExternal)} cobrados en «{S.accounts.find(a => a.kind === 'external')?.name || 'cuenta externa'}», no suman a tus ingresos.</p>}
           {m.fromMetas > 0 && <p className="faint small" style={{ margin: '8px 2px 0' }}>{money(m.fromMetas)} gastados desde metas o proyectos, no restan al saldo.</p>}
         </div>}
       </div>

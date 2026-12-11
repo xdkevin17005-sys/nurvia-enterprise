@@ -825,3 +825,43 @@ select option { background: #2c2c2e; }
   .acc-card .acc-foot .row { font-size: 11.5px; }
   .section-label, .acc-sum h3 { font-size: 18px; }
 }
+
+/* ============ v4: accesibilidad (pruebas) ============ */
+:root { --text-2: rgba(235, 235, 245, .72); --text-3: rgba(235, 235, 245, .6); }
+.hero-note { margin: 12px 2px 0; font-size: 13px; color: rgba(255,255,255,.82); }
+.acc-sum h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.015em; }
+/* nada por debajo de 12 px */
+.xs, .tab-item, .hg-h span, .kpi small, .donut-c span, .pb-lbl, .legend-pct, .brand-name small, kbd, .chart-axis, [data-slot="chart"] .recharts-cartesian-axis-tick text { font-size: 12px !important; }
+.ring-mui { font-size: 11.5px !important; }
+.tab-item { font-size: 12px; }
+@media (max-width: 599px) { .acc-card .acc-foot .row { font-size: 12px; } }
+/* áreas táctiles de 44 px como pide Apple */
+.icon-btn { width: 44px; height: 44px; }
+.month-nav button { width: 40px; height: 40px; }
+.del-btn { width: 40px; height: 40px; }
+.link { min-height: 44px; padding: 0 2px; }
+.card h2 .link { margin: -10px 0; }
+.seg button { height: 36px; }
+.range-chips button { height: 32px; }
+.isearch-bar { height: 44px; }
+.btn-sm { height: 40px; }
+.chip { min-height: 40px; }
+.fixed-chip { height: 40px; }
+/* colores de texto en versión de alto contraste (Apple «Increase Contrast») */
+.pos, .num.pos { color: #30db5b; }
+.neg, .num.neg { color: #ff6961; }
+.kpi b[style*="sys-blue"], .link, .btn:not(.btn-primary):not(.btn-danger):not(.btn-del-yes), .quick button, .icon-btn, .tab-item.active { color: #409cff !important; }
+.month-saldo.bad b, .pill.red { color: #ff6961; }
+.pill.green { color: #30db5b; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* azul de botón de apple.com: mismo tono, contraste 4,6:1 con texto blanco */
+.btn-primary, .tab-fab, .fixed-pay, .nav-item .pill-bg, .chip.sel, .acc-head .acc-ico { background: #0071e3; }
+.btn-primary:hover { background: #0077ed; }
+.btn-primary, .btn-primary * { font-weight: 600; }
+/* avatares: texto oscuro sobre colores Apple (contraste ≥5:1 en todos) */
+.avatar { color: #0b0b0d; }
+.ring-mui { font-size: 12px !important; }
+.month-nav button { width: 44px; height: 44px; }
+.side-search kbd, kbd { color: #c7c7cc; }
+/* que el foco de teclado nunca quede tapado por la barra inferior o el buscador fijo (WCAG 2.4.11) */
+html { scroll-padding-top: 84px; scroll-padding-bottom: 112px; }

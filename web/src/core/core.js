@@ -53,38 +53,30 @@ export function defaults() {
     version: 1,
     month: todayISO().slice(0, 7),
     accounts: [
-      { id: 'principal', name: 'Banco Guayaquil', kind: 'main', icon: '🏦', color: '#4d8dff', goal: 0 },
-      { id: 'diezmo', name: 'Diezmo', kind: 'meta', icon: '🙏', color: '#f2c45a', goal: 0 },
-      { id: 'estabilidad', name: 'Ahorro estabilidad', kind: 'meta', icon: '🛡️', color: '#74b9ff', goal: 500 },
-      { id: 'inversion', name: 'Inversión', kind: 'meta', icon: '📈', color: '#b59cff', goal: 0 },
-      { id: 'deudas', name: 'Fondo para deudas', kind: 'meta', icon: '🧾', color: '#ff7f6e', goal: 0 },
-      { id: 'efectivo', name: 'Efectivo', kind: 'cash', icon: '💵', color: '#5fd4d0', goal: 0 },
-      { id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 },
+      { id: 'principal', name: 'Cuenta principal', kind: 'main', icon: '🏦', color: '#0a84ff', goal: 0 },
+      { id: 'efectivo', name: 'Efectivo', kind: 'cash', icon: '💵', color: '#64d2ff', goal: 0 },
+      { id: 'estabilidad', name: 'Fondo de emergencia', kind: 'meta', icon: '🛡️', color: '#30d158', goal: 0 },
+      { id: 'deudas', name: 'Fondo para deudas', kind: 'meta', icon: '🧾', color: '#ff453a', goal: 0 },
     ],
-    cutDay: 5,
-    fixedExp: [{ id: 'f-claude', name: 'Claude', amount: 23, categoryId: 'c-claude', day: 5 }],
+    cutDay: 1,
+    fixedExp: [],
     sources: [
-      { id: 's-tania', name: 'Tania', type: 'fijo', amount: 15 },
-      { id: 's-yomaira', name: 'Yomaira', type: 'fijo', amount: 15 },
-      { id: 's-paola', name: 'Paola', type: 'fijo', amount: 15 },
-      { id: 's-papi', name: 'Papi', type: 'variable', amount: 0 },
-      { id: 's-kleber', name: 'Kleber', type: 'variable', amount: 0 },
-      { id: 's-negocio', name: 'Negocio Kevin', type: 'negocio', amount: 0 },
+      { id: 's-sueldo', name: 'Sueldo', type: 'fijo', amount: 0 },
+      { id: 's-negocio', name: 'Trabajos y clientes', type: 'negocio', amount: 0 },
+      { id: 's-otros', name: 'Otros ingresos', type: 'variable', amount: 0 },
       { id: 's-regalo', name: 'Regalo', type: 'regalo', amount: 0 },
     ],
     rules: [
-      { id: 'r-diezmo', name: 'Diezmo', pct: 10, accountId: 'diezmo', on: true },
-      { id: 'r-estab', name: 'Ahorro estabilidad', pct: 25, accountId: 'estabilidad', on: true },
+      { id: 'r-estab', name: 'Fondo de emergencia', pct: 10, accountId: 'estabilidad', on: true },
       { id: 'r-deudas', name: 'Pago de deudas', pct: 0, accountId: 'deudas', on: true },
-      { id: 'r-inv', name: 'Inversión', pct: 10, accountId: 'inversion', on: true },
     ],
     categories: [
-      { id: 'c-aporte', name: 'Aporte casa', group: 'indispensable', icon: '🏠' },
+      { id: 'c-aporte', name: 'Casa / arriendo', group: 'indispensable', icon: '🏠' },
       { id: 'c-comida', name: 'Comida', group: 'indispensable', icon: '🍲' },
       { id: 'c-transporte', name: 'Transporte', group: 'indispensable', icon: '🚌' },
       { id: 'c-servicios', name: 'Servicios / plan', group: 'indispensable', icon: '📱' },
-      { id: 'c-pelo', name: 'Corte de pelo', group: 'necesario', icon: '💈' },
-      { id: 'c-claude', name: 'Claude', group: 'necesario', icon: '🤖' },
+      { id: 'c-salud', name: 'Salud', group: 'indispensable', icon: '💊' },
+      { id: 'c-personal', name: 'Cuidado personal', group: 'necesario', icon: '💈' },
       { id: 'c-material', name: 'Material de trabajo', group: 'necesario', icon: '🛠️' },
       { id: 'c-hormiga', name: 'Gastos hormiga', group: 'innecesario', icon: '🐜' },
       { id: 'c-entret', name: 'Entretenimiento', group: 'innecesario', icon: '🎮' },
@@ -98,12 +90,11 @@ export let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caudal-v1')) || defaults(); } catch { S = defaults(); }
 export function migrate() {
   for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp']) S[k] = S[k] || [];
-  if (!S.cutDay) S.cutDay = 5;
+  if (!S.cutDay) S.cutDay = 5; // datos antiguos: el 5 era el valor de siempre
   if (!S.carry) S.carry = {};
   if (!S.prio) S.prio = {};
   if (!S.prioLog) S.prioLog = {};
   for (const x of [...S.accounts, ...S.projects]) if (x.color && APPLE[x.color.toLowerCase()]) x.color = APPLE[x.color.toLowerCase()];
-  if (!S.accounts.some(a => a.kind === 'external')) S.accounts.push({ id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 });
 }
 migrate();
 S.month = ymOf(todayISO()); // cada vez que abres, arranca en el periodo actual

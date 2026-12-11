@@ -71,6 +71,7 @@ export default function Ajustes() {
   return (
     <div className="page">
       <div className="page-head"><div><h1>Ajustes</h1><p>Toca una sección para abrirla</p></div></div>
+      <h2 className="sr-only">Secciones de ajustes</h2>
       <BlurFade><Accordion type="single" collapsible className="acc-list">
         <Section id="reglas" ico="🎯" title="Págate primero" summary={`${totalPct}% en reglas fijas · ${fixedOn.map(r => r.name).join(', ') || 'sin reglas'}`}>
           <p className="muted small" style={{ marginTop: 0 }}>Cada vez que recibes dinero, la app sugiere enviar estos porcentajes a tus metas. Lo que sobra hasta el 100% se reparte entre tus metas personales según la prioridad del mes. <span className={'pill ' + (totalPct > 100 ? 'red' : 'green')}>{totalPct}% del ingreso</span></p>
@@ -127,9 +128,9 @@ export default function Ajustes() {
         </Section>
 
         <Section id="mes" ico="🗓️" title="Inicio de mes" summary={`Tu mes empieza el día ${S.cutDay}`}>
-          <p className="muted small" style={{ marginTop: 0 }}>El periodo mensual inicia el día <b>{S.cutDay}</b>: por ejemplo, del {S.cutDay} de diciembre al {S.cutDay - 1} de enero corresponde a diciembre. Ese día Inicio comienza desde cero y el mes anterior queda disponible en Informes.</p>
+          <p className="muted small" style={{ marginTop: 0 }}>{S.cutDay === 1 ? <>Tu mes va del 1 al último día del mes, como el calendario. Si te pagan otro día (por ejemplo el 15), pon ese número aquí.</> : <>El mes empieza el día <b>{S.cutDay}</b>: por ejemplo, del {S.cutDay} de diciembre al {S.cutDay - 1} de enero cuenta como diciembre.</>} Ese día Inicio comienza desde cero y el mes anterior queda disponible en Informes.</p>
           <label className="field" style={{ maxWidth: 140 }}><span>Día de inicio</span>
-            <F value={S.cutDay} type="number" min="1" max="28" onCommit={v => { S.cutDay = Math.min(28, Math.max(1, parseInt(v) || 5)); S.month = ymOf(todayISO()); save(); }} /></label>
+            <F value={S.cutDay} type="number" min="1" max="28" onCommit={v => { S.cutDay = Math.min(28, Math.max(1, parseInt(v) || 1)); S.month = ymOf(todayISO()); save(); }} /></label>
         </Section>
 
         <Section id="sync" ico="☁️" title="Sincronización" summary={SY ? `${syncState === 'err' ? 'Con error' : 'Activa'} · ${SY.repo}` : 'Apagada'}>

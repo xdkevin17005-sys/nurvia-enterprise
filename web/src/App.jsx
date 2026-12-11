@@ -90,7 +90,7 @@ function SyncButton() {
 }
 
 /* Isla flotante en PC: compacta, se expande al pasar el ratón y muestra los avisos. */
-const SYNC_TXT = { off: 'Sin sincronizar', idle: 'Sincronizado', ok: 'Sincronizado', busy: 'Sincronizando', err: 'Error al sincronizar' };
+const SYNC_TXT = { off: 'Guardado en este dispositivo', idle: 'Sincronizado', ok: 'Sincronizado', busy: 'Sincronizando', err: 'Error al sincronizar' };
 function Island() {
   useData();
   const { msg, n } = useIsland();
