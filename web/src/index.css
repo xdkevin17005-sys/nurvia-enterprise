@@ -340,9 +340,10 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 .toggle-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .toggle-row:last-child { border-bottom: 0; }
 .toggle-row input[type="number"] { width: 104px; text-align: right; }
-.money-in { position: relative; flex: none; display: inline-flex; align-items: center; }
-.money-in > span { position: absolute; left: 12px; color: var(--text-3); pointer-events: none; font-variant-numeric: tabular-nums; }
-.money-in input { width: 118px; padding-left: 26px; text-align: right; font-variant-numeric: tabular-nums; }
+.pct-in { position: relative; flex: none; display: inline-flex; align-items: center; }
+.pct-in > span { position: absolute; right: 12px; color: var(--text-3); pointer-events: none; }
+.pct-in input { width: 84px; padding-right: 28px; text-align: right; font-variant-numeric: tabular-nums; }
+.dist-amt { flex: none; min-width: 78px; text-align: right; font-weight: 600; }
 .btn[disabled] { opacity: .45; pointer-events: none; }
 
 .amount-input { display: flex; align-items: baseline; gap: 6px; padding: 18px 0 8px; border-bottom: 1px solid var(--line-strong); }

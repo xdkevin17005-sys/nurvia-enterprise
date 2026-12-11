@@ -55,16 +55,17 @@ export function PriorityPicker({ onChange }) {
 }
 
 /* ---------- págate primero: plan que se recalcula en vivo ---------- */
-const fix2 = v => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2);
-function MoneyInput({ value, onChange, label, dim }) {
-  const [txt, setTxt] = useState(null); // mientras escribes, se respeta tu texto; al salir se muestra con 2 decimales
+/** campo de porcentaje: mientras escribes se respeta tu texto; al salir se muestra con hasta 2 decimales */
+function PctInput({ value, onChange, label, dim }) {
+  const [txt, setTxt] = useState(null);
+  const show = String(r2(value)).replace(/\.?0+$/, m => m.startsWith('.') ? '' : m);
   return (
-    <span className="money-in" style={dim ? { opacity: 0.45 } : undefined}>
-      <span aria-hidden="true">$</span>
-      <input type="text" inputMode="decimal" value={txt ?? fix2(value)} aria-label={label}
-        onFocus={e => { setTxt(fix2(value)); requestAnimationFrame(() => e.target.select()); }}
+    <span className="pct-in" style={dim ? { opacity: 0.45 } : undefined}>
+      <input type="text" inputMode="decimal" value={txt ?? show} aria-label={label}
+        onFocus={e => { setTxt(show); requestAnimationFrame(() => e.target.select()); }}
         onChange={e => { const t = e.target.value.replace(/[^0-9.,]/g, ''); setTxt(t); onChange(t); }}
         onBlur={() => setTxt(null)} />
+      <span aria-hidden="true">%</span>
     </span>
   );
 }
@@ -86,7 +87,7 @@ export function DistPlan() {
   return <>
     <SheetHead><Ico e="🎯" />Págate primero</SheetHead>
     <p className="muted" style={{ marginTop: -6 }}>Tienes <b className="num">{money(P.groups.reduce((a, g) => a + g.base, 0))}</b> por distribuir.</p>
-    <ol className="muted small" style={{ paddingLeft: 18, margin: '0 0 16px' }}><li>Ingresa a tu banco y transfiere estos montos a cada meta (mínimo {money(MIN_META)}).</li><li>Si cambias un monto, los demás se recalculan para que el total cuadre con tu saldo.</li><li>Luego regresa y selecciona «Confirmar transferencias».</li></ol>
+    <ol className="muted small" style={{ paddingLeft: 18, margin: '0 0 16px' }}><li>Ingresa a tu banco y transfiere estos montos a cada meta (mínimo {money(MIN_META)}).</li><li>Si cambias un porcentaje, los demás se recalculan para que todo sume 100% de tu saldo. Lo que dé menos de {money(MIN_META)} se reparte entre las demás metas.</li><li>Luego regresa y selecciona «Confirmar transferencias».</li></ol>
     <PriorityPicker onChange={() => setEdits({})} />
     {P.groups.map(g => {
       const a = acc(g.accId); const L = live[g.accId];
@@ -97,18 +98,15 @@ export function DistPlan() {
           {a.kind === 'cash' && <p className="muted small" style={{ margin: '-4px 0 8px' }}>Este dinero está en efectivo: deposítalo en tu banco y luego transfiérelo a cada meta.</p>}
           {L.rows.map(o => (
             <label className="toggle-row" key={o.x.r.id}>
-              <input type="checkbox" checked={o.on} onChange={e => set(g, o.x, { on: e.target.checked, amount: e.target.checked ? undefined : 0 })} />
-              <div className="grow"><b style={{ fontWeight: 500 }}>{o.x.r.name}</b> <span className="faint">{o.x.r.pct}%</span>{o.x.r.prio && <span className="pill gold" style={{ marginLeft: 6 }}>Prioridad</span>}<div className="muted small">{o.edited ? 'Monto fijado por ti' : o.x.r.personal ? 'Meta personal' : 'Regla fija'}{o.x.carryIn ? ` · incluye ${money(o.x.carryIn)} acumulado` : ''}</div></div>
-              <MoneyInput value={o.amount} dim={!o.on} label={'Monto para ' + o.x.r.name} onChange={t => set(g, o.x, { on: true, amount: t })} />
+              <input type="checkbox" checked={o.on} onChange={e => set(g, o.x, { on: e.target.checked, pct: undefined })} />
+              <div className="grow"><b style={{ fontWeight: 500 }}>{o.x.r.name}</b>{o.x.r.prio && <span className="pill gold" style={{ marginLeft: 6 }}>Prioridad</span>}
+                <div className="muted small">{!o.on ? 'No se transfiere' : o.small ? `Menos de ${money(MIN_META)}: se reparte entre las demás` : o.edited ? 'Porcentaje fijado por ti' : o.x.r.personal ? 'Meta personal' : 'Regla fija'}{o.x.carryIn ? ` · incluye ${money(o.x.carryIn)} acumulado` : ''}</div></div>
+              <PctInput value={o.pct} dim={!o.on} label={'Porcentaje para ' + o.x.r.name} onChange={t => set(g, o.x, { on: true, pct: t })} />
+              <b className={'num dist-amt ' + (o.small || !o.on ? 'faint' : '')}>{money(o.on && !o.small ? o.amount : 0)}</b>
             </label>
           ))}
-          {g.rows.filter(x => !x.big).map(x => (
-            <div className="toggle-row" key={x.r.id} style={{ opacity: 0.7, cursor: 'default' }}>
-              <div className="grow"><b style={{ fontWeight: 500 }}>{x.r.name}</b> <span className="faint">{x.r.pct}%</span><div className="muted small">Menos de {money(MIN_META)}: se acumula para la próxima</div></div><span className="num">{money(x.raw)}</span>
-            </div>
-          ))}
           <div className="row between small" style={{ marginTop: 8 }}><span className="muted">A transferir</span><b className="num">{money(L.total)}</b></div>
-          <div className="row between small" style={{ marginTop: 4 }}><span className="muted">{L.over > 0.004 ? 'Te pasas por' : `Queda libre en ${a.name}`}</span><b className={'num ' + (L.over > 0.004 || L.free < -0.004 ? 'neg' : 'pos')}>{money(L.over > 0.004 ? L.over : Math.max(0, L.free))}</b></div>
+          <div className="row between small" style={{ marginTop: 4 }}><span className="muted">{L.pctSum > 100.004 ? 'Los porcentajes suman' : `Queda en ${a.name}`}</span><b className={'num ' + (L.over > 0.004 ? 'neg' : 'pos')}>{L.pctSum > 100.004 ? `${L.pctSum}%, máximo 100%` : money(Math.max(0, L.free))}</b></div>
           {Object.keys(edits).some(k => k.startsWith(g.accId + ':')) && <button className="btn btn-sm mt" onClick={() => setEdits(s => Object.fromEntries(Object.entries(s).filter(([k]) => !k.startsWith(g.accId + ':'))))}>Volver al reparto sugerido</button>}
         </div>
       );

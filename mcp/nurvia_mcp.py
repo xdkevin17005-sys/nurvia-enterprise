@@ -427,14 +427,25 @@ def dist_plan(doc):
         avail = r2(max(0, bal.get(acc_id, 0)))
         base = r2(min(pend_sum, avail))  # nunca más de lo que hay de verdad en la cuenta
         rules = active_rules(doc) + personal_rules(doc, period(today(), doc.get('cutDay', 5)))
+        pcts = {r['id']: float(r['pct']) for r in rules}
+        cs = {r['id']: (r2(carry.get(r['id'], 0)) if acc_id == main else 0) for r in rules}
+        # lo que dé menos de $1 no se transfiere: su porcentaje se reparte entre las demás
+        for _ in range(20):
+            tiny = [i for i in pcts if pcts[i] > 0 and base * pcts[i] / 100 + cs[i] < MIN_META]
+            if not tiny: break
+            freed = sum(pcts[i] for i in tiny)
+            for i in tiny: pcts[i] = 0
+            rw = sum(pcts.values())
+            if not rw: break
+            for i in pcts: pcts[i] += freed * pcts[i] / rw
         rows = []
         for r in rules:
-            c = r2(carry.get(r['id'], 0)) if acc_id == main else 0
-            rows.append({'r': r, 'raw': r2(base * float(r['pct']) / 100 + c), 'c': c})
+            rr = dict(r, pct=r2(pcts[r['id']]))
+            rows.append({'r': rr, 'raw': r2(base * pcts[r['id']] / 100 + cs[r['id']]) if pcts[r['id']] > 0 else 0, 'c': cs[r['id']]})
         want = r2(min(avail, base + sum(x['c'] for x in rows)))
         tot = r2(sum(x['raw'] for x in rows))
-        if rows and (abs(sum(float(r['pct']) for r in rules) - 100) < 0.01 or tot > want):
-            k = next((i for i, x in enumerate(rows) if x['r'].get('prio')), max(range(len(rows)), key=lambda i: rows[i]['raw']))
+        if rows and tot > 0 and (abs(sum(float(r['pct']) for r in rules) - 100) < 0.01 or tot > want):
+            k = max(range(len(rows)), key=lambda i: rows[i]['raw'])
             rows[k]['raw'] = r2(max(0, rows[k]['raw'] + want - tot))
         for x in rows:
             x['big'] = x['raw'] >= MIN_META
@@ -464,7 +475,8 @@ def t_plan(a):
             out.append(f"(Ingresos pendientes {money(g['pend'])}, pero en la cuenta hay {money(g['avail'])}: se reparte solo lo disponible.)")
         for x in g['rows']:
             dest = accs[x['r']['accountId']]['name']
-            out.append(f"- {x['r']['name']} {x['r']['pct']}% → {dest}: {money(x['raw'])}" + (' ★ prioridad' if x['r'].get('prio') else '') + ('' if x['big'] else ' (menos de $1, se acumula)'))
+            if not x['raw']: continue
+            out.append(f"- {x['r']['name']} {x['r']['pct']}% → {dest}: {money(x['raw'])}" + (' ★ prioridad' if x['r'].get('prio') else ''))
     pid, manual = priority_for(doc, period(today(), doc.get('cutDay', 5)))
     if pid:
         out.append(f"\nPrioridad de este mes: {accs[pid]['name']} ({'elegida por Kevin' if manual else 'automática, rota cada mes'}). Para cambiarla, plan_distribucion con prioridad.")
@@ -483,8 +495,7 @@ def t_confirmar(a):
             for x in g['rows']:
                 r = x['r']
                 if not x['big']:
-                    carry[r['id']] = r2(carry.get(r['id'], 0) + x['raw'])
-                    continue
+                    continue  # 0: su parte ya se repartió entre las demás
                 if norm(r['name']) in skip:
                     continue
                 doc['tx'].append({'id': uid(), 'type': 'transfer', 'amount': x['raw'], 'from': g['acc']['id'], 'to': r['accountId'], 'date': d, 'ruleId': r['id'], 'batch': 'mcp', 'note': r['name']})
@@ -765,7 +776,7 @@ TOOLS = {
     'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'crear': {'type': 'boolean', 'description': 'Solo si es una persona o fuente nueva'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
     'mover_dinero': (t_mover, 'Mueve dinero entre cuentas o metas.', {'monto': N_('Monto'), 'desde': S_('Cuenta origen'), 'hacia': S_('Cuenta destino'), 'nota': S_('Nota')}, ['monto', 'desde', 'hacia']),
     'plan_distribucion': (t_plan, 'Muestra cuánto mover a cada meta (Págate primero): reglas fijas y metas personales con la prioridad del mes. Solo cambia algo si pasas prioridad.', {'prioridad': S_('Meta personal prioritaria este mes, o "auto" para que rote sola')}, []),
-    'confirmar_distribucion': (t_confirmar, 'Marca como hecha la distribución después de que Kevin la hizo en su banco. Montos < $1 se acumulan.', {'omitir': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Nombres de reglas que NO movió'}}, []),
+    'confirmar_distribucion': (t_confirmar, 'Marca como hecha la distribución después de que Kevin la hizo en su banco. Lo menor a $1 se reparte entre las demás metas.', {'omitir': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Nombres de reglas que NO movió'}}, []),
     'marcar_trabajo': (t_trabajo, 'Marca el trabajo de un cliente en un proyecto como hecho o pendiente.', {'cliente': S_('Cliente'), 'proyecto': S_('Proyecto (si tiene varios)'), 'hecho': {'type': 'boolean', 'description': 'true = hecho'}}, ['cliente']),
     'agregar_cliente_a_proyecto': (t_agregar_cliente, 'Agrega un cliente (nuevo o guardado) a un proyecto.', {'cliente': S_('Nombre'), 'proyecto': S_('Proyecto'), 'precio': N_('Precio (opcional)'), 'telefono': S_('Teléfono (opcional)')}, ['cliente', 'proyecto']),
     'crear_proyecto': (t_proyecto, 'Crea un proyecto (ej: curso). Por defecto con cuenta propia.', {'nombre': S_('Nombre'), 'precio': N_('Precio por cliente'), 'cuenta': S_('Cuenta donde entra el dinero (opcional)')}, ['nombre']),

@@ -284,46 +284,63 @@ export function distPlan() {
   });
   return { pend, groups, mainId, total: r2(pend.reduce((a, t) => a + t.amount, 0)) };
 }
-/** recalcula en vivo: los montos que editaste quedan fijos y el resto se reparte lo que falta, según su porcentaje */
+/** recalcula en vivo: los porcentajes que editaste quedan fijos y el resto se reparte lo que falta para llegar a 100%, en proporción */
 export function liveRows(g, edits = {}) {
   const key = x => `${g.accId}:${x.r.id}`;
-  const big = g.rows.filter(x => x.big);
-  const fixed = big.filter(x => edits[key(x)] && (edits[key(x)].on === false || edits[key(x)].amount !== undefined));
-  const used = r2(fixed.reduce((a, x) => a + (edits[key(x)].on === false ? 0 : num(edits[key(x)].amount)), 0));
-  const loose = big.filter(x => !fixed.includes(x));
-  const weight = loose.reduce((a, x) => a + x.raw, 0);
-  const rest = r2(Math.max(0, g.limit - used));
-  let given = 0;
-  const out = big.map(x => {
-    const e = edits[key(x)];
-    if (fixed.includes(x)) return { x, on: e.on !== false, amount: e.on === false ? 0 : num(e.amount), edited: true };
-    const isLast = x === loose[loose.length - 1];
-    const a = isLast ? r2(Math.max(0, rest - given)) : r2(weight ? rest * x.raw / weight : 0);
-    given = r2(given + a);
-    return { x, on: true, amount: a, edited: false };
+  const isFixed = x => { const e = edits[key(x)]; return !!e && (e.on === false || e.pct !== undefined); };
+  const totalPct = g.rows.reduce((a, x) => a + Number(x.r.pct || 0), 0);
+  const fixedPct = g.rows.filter(isFixed).reduce((a, x) => a + (edits[key(x)].on === false ? 0 : num(edits[key(x)].pct)), 0);
+  const loose = g.rows.filter(x => !isFixed(x));
+  const w = loose.reduce((a, x) => a + Number(x.r.pct || 0), 0);
+  const restPct = Math.max(0, totalPct - fixedPct);
+  let out = g.rows.map(x => {
+    const e = edits[key(x)]; const on = !(e && e.on === false);
+    const pct = !on ? 0 : isFixed(x) ? num(e.pct) : (w ? restPct * x.r.pct / w : 0);
+    return { x, on, pct, edited: isFixed(x), small: false };
   });
-  const total = r2(out.reduce((a, o) => a + (o.on ? o.amount : 0), 0));
-  return { rows: out, total, free: r2(g.limit - total), over: r2(total - g.avail) };
+  // lo que dé menos de $1 no se transfiere: su porcentaje se reparte en ese momento entre las demás metas
+  for (let guard = 0; guard < 20; guard++) {
+    const amt = o => g.base * o.pct / 100 + o.x.carryIn;
+    const tiny = out.filter(o => o.on && !o.small && o.pct > 0 && amt(o) < MIN_META);
+    if (!tiny.length) break;
+    const freed = tiny.reduce((a, o) => a + o.pct, 0);
+    out = out.map(o => tiny.includes(o) ? { ...o, pct: 0, small: true } : o);
+    const live = out.filter(o => o.on && !o.small && o.pct > 0);
+    const recv = live.filter(o => !o.edited).length ? live.filter(o => !o.edited) : live;
+    const rw = recv.reduce((a, o) => a + o.pct, 0);
+    if (!rw) break;
+    out = out.map(o => recv.includes(o) ? { ...o, pct: o.pct + freed * o.pct / rw } : o);
+  }
+  out = out.map(o => ({ ...o, pct: r2(o.pct), amount: o.on && !o.small ? r2(g.base * o.pct / 100 + o.x.carryIn) : 0 }));
+  // los centavos del redondeo van a la fila mayor, para que la suma cuadre exacto con lo disponible
+  const pctSum = out.reduce((a, o) => a + o.pct, 0);
+  if (Math.abs(pctSum - 100) < 0.01 && out.every(o => o.on) && out.some(o => o.amount > 0)) {
+    const sum = r2(out.reduce((a, o) => a + o.amount, 0));
+    const k = out.reduce((m, o, i) => o.amount > out[m].amount ? i : m, 0);
+    out[k] = { ...out[k], amount: r2(Math.max(0, out[k].amount + g.limit - sum)) };
+  }
+  const total = r2(out.reduce((a, o) => a + (o.on && !o.small ? o.amount : 0), 0));
+  return { rows: out, total, pctSum: r2(pctSum), free: r2(g.limit - total), over: r2(Math.max(0, pctSum - 100, total - g.avail)) };
 }
 /** sel: { [`${accId}:${ruleId}`]: { on, amount } } — devuelve el total movido o un texto de error */
 export function confirmDist(sel) {
   const P = distPlan(); const carry = {}; const moves = [];
   for (const g of P.groups) {
-    const tot = r2(g.rows.filter(x => x.big).reduce((a, x) => { const v = sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw }; return a + (v.on ? num(v.amount) : 0); }, 0));
+    const tot = r2(g.rows.reduce((a, x) => { const v = sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw }; const n = v.on ? num(v.amount) : 0; return a + (n >= MIN_META ? n : 0); }, 0));
     if (tot > g.avail + 0.004) return { error: `En ${accName(g.accId)} solo hay ${money(g.avail)}: estás repartiendo ${money(tot)}` };
   }
   for (const g of P.groups) for (const x of g.rows) {
-    if (!x.big) { carry[x.r.id] = r2((carry[x.r.id] || 0) + x.raw); continue; }
     const v = sel[`${g.accId}:${x.r.id}`] || { on: true, amount: x.raw };
-    if (!v.on) continue;
+    if (!v.on) continue; // una regla omitida no se acumula
     const a = num(v.amount);
-    if (a > 0 && a < MIN_META) return { error: `${x.r.name}: el banco pide mínimo ${money(MIN_META)}` };
-    if (a > 0) moves.push({ from: g.accId, r: x.r, a });
+    if (a <= 0) continue;
+    if (a < MIN_META) return { error: `${x.r.name}: el banco pide mínimo ${money(MIN_META)} por transferencia` };
+    moves.push({ from: g.accId, r: x.r, a });
   }
   const date = todayISO(); const batch = uid();
   for (const m of moves) S.tx.push({ id: uid(), type: 'transfer', amount: m.a, from: m.from, to: m.r.accountId, date, ruleId: m.r.id, batch, note: m.r.name });
   P.pend.forEach(t => { t.pendingDist = false; });
-  S.carry = carry;
+  S.carry = carry; // ya no se acumula: lo menor a $1 se reparte entre las demás
   const pr = personalRules().find(r => r.prio);
   if (pr && moves.some(m => m.r.personal)) { S.prioLog = S.prioLog || {}; S.prioLog[ymOf(date)] = pr.accountId; }
   save();
