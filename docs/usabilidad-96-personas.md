@@ -263,3 +263,10 @@ Del perfil 38 al 96 ninguno encontró un problema nuevo: todos chocaban con algo
 - **Modo claro:** se cubrió con «Letra más grande». Un tema claro completo vale la pena solo si la app sale al público.
 - **Sincronizar sin GitHub:** necesita un servidor propio, con costo y responsabilidad legal sobre datos ajenos. Solo tiene sentido con usuarios reales.
 - **Registrar un gasto:** sigue en 4–5 toques. El siguiente salto sería registrar por voz («gasté 5 en comida»); la búsqueda ya entiende esa frase.
+
+## 5. Ronda 3: decisiones de Kevin
+
+- **Vocabulario intermedio.** Kevin pidió términos financieros reales, no lenguaje infantil. Ahora la app usa: patrimonio neto, activos líquidos, pasivos, cuentas por cobrar, egresos, flujo neto, tasa de ahorro, periodo y págate primero. Cada término lleva una definición que se abre al tocarlo (Popover de shadcn). Así el nivel es el que pidió y los perfiles de poca tecnología siguen teniendo ayuda.
+- **Inversiones y multimoneda, apagado por defecto.** Se activa en Ajustes → Funciones opcionales. Registra acciones, ETF, cripto, pólizas y bienes raíces en cualquier moneda, con unidades, costo, precio actual y tipo de cambio. Suma al patrimonio neto a valor de mercado y muestra el rendimiento. Los precios se actualizan a mano.
+- **Dictado por voz.** Hay un micrófono en la barra de búsqueda y un botón «Dictar» en el botón +. Entiende montos dichos en palabras («cinco con cincuenta», «ciento veinte», «tres y medio») y abre la confirmación antes de guardar.
+- **Balance general en Informes.** Muestra activos, cuentas por cobrar, pasivos, patrimonio neto y la razón de endeudamiento.

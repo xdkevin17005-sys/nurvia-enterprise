@@ -75,7 +75,7 @@ export default function Ajustes() {
       <div className="page-head"><div><h1>Ajustes</h1><p>Toca una sección para abrirla</p></div></div>
       <h2 className="sr-only">Secciones de ajustes</h2>
       <BlurFade><Accordion type="single" collapsible className="acc-list">
-        <Section id="reglas" ico="🎯" title="Ahorro automático (págate primero)" summary={`${totalPct}% en reglas fijas · ${fixedOn.map(r => r.name).join(', ') || 'sin reglas'}`}>
+        <Section id="reglas" ico="🎯" title="Págate primero (ahorro programado)" summary={`${totalPct}% en reglas fijas · ${fixedOn.map(r => r.name).join(', ') || 'sin reglas'}`}>
           <p className="muted small" style={{ marginTop: 0 }}>Cada vez que recibes dinero, la app sugiere enviar estos porcentajes a tus metas. Lo que sobra hasta el 100% se reparte entre tus metas personales según la prioridad del mes. <span className={'pill ' + (totalPct > 100 ? 'red' : 'green')}>{totalPct}% del ingreso</span></p>
           {S.rules.map((r, i) => (
             <div className="set-row" key={r.id}>
@@ -132,6 +132,10 @@ export default function Ajustes() {
         <Section id="pantalla" ico="🔠" title="Pantalla" summary={big ? 'Letra grande' : 'Letra normal'}>
           <label className="switch-row"><span><b>Letra más grande</b><small>Agranda textos y botones en toda la app</small></span>
             <input type="checkbox" role="switch" checked={big} onChange={toggleBig} /></label>
+        </Section>
+        <Section id="modulos" ico="🧩" title="Funciones opcionales" summary={S.mods?.invest ? 'Inversiones activada' : 'Todas apagadas'}>
+          <label className="switch-row"><span><b>Inversiones y multimoneda</b><small>Acciones, ETF, cripto, pólizas y activos en otras monedas. Se suman a tu patrimonio neto a valor de mercado.</small></span>
+            <input type="checkbox" role="switch" checked={!!S.mods?.invest} onChange={e => { S.mods = { ...S.mods, invest: e.target.checked }; save(); toast(e.target.checked ? 'Inversiones activada: aparece en Cuentas' : 'Inversiones desactivada (tus datos se conservan)'); }} /></label>
         </Section>
         <Section id="mes" ico="🗓️" title="Inicio de mes" summary={`Tu mes empieza el día ${S.cutDay}`}>
           <p className="muted small" style={{ marginTop: 0 }}>{S.cutDay === 1 ? <>Tu mes va del 1 al último día del mes, como el calendario. Si te pagan otro día (por ejemplo el 15), pon ese número aquí.</> : <>El mes empieza el día <b>{S.cutDay}</b>: por ejemplo, del {S.cutDay} de diciembre al {S.cutDay - 1} de enero cuenta como diciembre.</>} Ese día Inicio comienza desde cero y el mes anterior queda disponible en Informes.</p>

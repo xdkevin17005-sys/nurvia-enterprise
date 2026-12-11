@@ -24,7 +24,7 @@ function AccChips({ d, field, exclude, pick }) {
   const list = S.accounts.filter(a => a.id !== exclude).sort((x, y) => (order[x.kind] ?? 9) - (order[y.kind] ?? 9));
   const s = acc(d[field]);
   const hint = (s?.kind === 'cash' || s?.kind === 'main') && field === 'to'
-    ? `Quedará pendiente de repartir: la app te indicará cuánto transferir a cada meta y lo confirmas cuando lo hagas en tu banco.${s.kind === 'cash' ? ' Al ser efectivo, primero debes depositarlo.' : ''}`
+    ? `Quedará pendiente de asignar: la app te indicará cuánto transferir a cada meta y lo confirmas cuando lo hagas en tu banco.${s.kind === 'cash' ? ' Al ser efectivo, primero debes depositarlo.' : ''}`
     : s?.kind === 'external' ? 'Este dinero no ingresa a tus cuentas: se registra como cobrado, pero no suma a tu total.'
       : s?.kind === 'project' && field === 'to' ? 'Queda separado en la cuenta del proyecto.' : '';
   return <>
@@ -147,7 +147,7 @@ function Wizard({ kind, init }) {
       addIncome({ amount, sourceId: dd.sourceId === '__project' ? null : dd.sourceId, projectId: dd.projectId, clientId: dd.clientId, to: dd.to, date: dd.date, note: dd.note, rules: dd.rules });
       const k = acc(dd.to)?.kind;
       save(); closeSheet();
-      toast(k === 'cash' ? `+${money(amount)} en efectivo, sin repartir` : k === 'external' ? `${money(amount)} registrado en ${accName(dd.to)}` : `+${money(amount)} registrado`, true);
+      toast(k === 'cash' ? `+${money(amount)} en efectivo, sin asignar` : k === 'external' ? `${money(amount)} registrado en ${accName(dd.to)}` : `+${money(amount)} registrado`, true);
     } else if (kind === 'expense') {
       S.tx.push({ id: uid(), type: 'expense', amount, categoryId: dd.categoryId, from: dd.from, date: dd.date, note: dd.note, fixedId: dd.fixedId || null });
       save(); closeSheet(); toast(`Gasto de ${money(amount)} registrado`);

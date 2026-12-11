@@ -2,7 +2,8 @@
    Busca solo cuando dejas de escribir (pausa de 300 ms) y muestra los resultados debajo. */
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Search, X } from 'lucide-react';
+import { Search, X, Mic } from 'lucide-react';
+import { openVoice } from '@/sheets/voice.jsx';
 import { Ico } from '@/lib/icons.jsx';
 import { searchGroups } from '@/sheets/palette.jsx';
 
@@ -33,6 +34,7 @@ export default function InlineSearch({ compact }) {
             <input ref={input} value={q} autoFocus={expanded} onChange={e => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
               onKeyDown={e => { if (e.key === 'Escape') { setQ(''); setOpen(false); e.currentTarget.blur(); } if (e.key === 'Enter' && flat[0]) run(flat[0]); }}
               placeholder="Buscar o registrar: «gasté 5 en comida»" aria-label="Buscar" />
+            {!q && <button className="isearch-mic" onClick={e => { e.preventDefault(); openVoice(); }} aria-label="Dictar un movimiento"><Mic size={18} /></button>}
             {q && <button className="isearch-x" onClick={() => { setQ(''); setDq(''); input.current?.focus(); }} aria-label="Borrar"><X size={15} /></button>}
           </motion.label>
         ) : (

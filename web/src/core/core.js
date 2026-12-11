@@ -4,6 +4,8 @@
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-5);
 export const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
 export const num = v => r2(parseFloat(String(v ?? '').replace(',', '.')) || 0);
+/** sin redondear: unidades de cripto o acciones fraccionadas (0,00012 BTC) */
+export const numx = v => parseFloat(String(v ?? '').replace(',', '.')) || 0;
 export const money = n => (n < -0.004 ? '-' : '') + '$' + Math.abs(n || 0).toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 export const parseDate = iso => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -89,7 +91,8 @@ export function defaults() {
 export let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caudal-v1')) || defaults(); } catch { S = defaults(); }
 export function migrate() {
-  for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp']) S[k] = S[k] || [];
+  for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp', 'investments']) S[k] = S[k] || [];
+  if (!S.mods) S.mods = { invest: false }; // módulos opcionales: apagados hasta que el usuario los active
   if (!S.cutDay) S.cutDay = 5; // datos antiguos: el 5 era el valor de siempre
   if (!S.carry) S.carry = {};
   if (!S.prio) S.prio = {};
@@ -362,10 +365,10 @@ export function txInfo(t) {
     const c = cat(t.categoryId); ico = c?.icon || '🧾'; title = c?.name || 'Gasto';
     sub = `${GROUPS[c?.group]?.name || 'Gasto'} · ${accName(t.from)}`; amt = '-' + money(t.amount); tone = 'neg';
   } else if (t.type === 'transfer') {
-    ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Ahorro automático') : 'Movimiento entre cuentas';
+    ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Págate primero') : 'Movimiento entre cuentas';
     sub = `${accName(t.from)} → ${accName(t.to)}`; amt = money(t.amount);
   } else if (t.type === 'adjust') {
-    ico = '✏️'; title = t.note === 'Saldo inicial' ? 'Saldo inicial' : 'Corrección de saldo'; sub = accName(t.to); amt = (t.amount >= 0 ? '+' : '') + money(t.amount); tone = t.amount >= 0 ? 'pos' : 'neg';
+    ico = '✏️'; title = t.note === 'Saldo inicial' ? 'Saldo inicial' : 'Ajuste de saldo'; sub = accName(t.to); amt = (t.amount >= 0 ? '+' : '') + money(t.amount); tone = t.amount >= 0 ? 'pos' : 'neg';
   } else if (t.type === 'debt_in' || t.type === 'debt_out') {
     const d = debt(t.debtId); ico = '🤝';
     title = d ? `${d.person}${d.concept ? ' · ' + d.concept : ''}` : 'Deuda';
@@ -432,7 +435,7 @@ export function periodReport(ym) {
 
 /* ---------- registro tipo chat ---------- */
 export function parseSay(text) {
-  const t = norm(text);
+  const t = spokenNumbers(norm(text));
   const m = t.match(/(\d+(?:[.,]\d{1,2})?)/); if (!m) return null;
   const amount = num(m[1]);
   const has = name => { const n = norm(name).trim(); return n.length > 2 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t); };
@@ -453,4 +456,52 @@ export function waLink(phone, text) {
   let p = String(phone || '').replace(/\D/g, ''); if (!p) return '';
   if (p.startsWith('0')) p = '593' + p.slice(1);
   return `https://wa.me/${p}?text=${encodeURIComponent(text)}`;
+}
+
+/* ---------- dictado: montos dichos en palabras («cinco con cincuenta», «veinte dólares») ---------- */
+const UNI = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900 };
+export function spokenNumbers(t) {
+  const words = t.split(/\s+/); const out = []; let i = 0;
+  const readNum = () => { // lee «ciento veinte y cinco», «mil doscientos», «dos mil»
+    let total = 0, cur = 0, used = 0;
+    while (i < words.length) {
+      const w = words[i];
+      if (w in UNI) { cur += UNI[w]; i++; used++; }
+      else if (w === 'mil' && (used || true)) { total += (cur || 1) * 1000; cur = 0; i++; used++; }
+      else if (w === 'y' && used && words[i + 1] in UNI) { i++; }
+      else break;
+    }
+    return used ? total + cur : null;
+  };
+  while (i < words.length) {
+    const start = i; const n = readNum();
+    if (n === null) { out.push(words[i]); i++; continue; }
+    let val = n;
+    if (/^(dolares?|usd|\$)$/.test(words[i] || '')) i++;
+    if (words[i] === 'con' || (words[i] === 'y' && words[i + 1] === 'medio')) { // decimales: «con cincuenta», «y medio»
+      if (words[i + 1] === 'medio') { val += 0.5; i += 2; }
+      else { const save = i; i++; const c = readNum(); if (c !== null && c < 100) { val += c / 100; if (/^centavos?$/.test(words[i] || '')) i++; } else i = save; }
+    }
+    if (start === i - 1 && (words[start] === 'un' || words[start] === 'una') && !/^(dolar|usd)/.test(words[i] || '')) { out.push(words[start]); continue; } // «un café» no es un monto
+    out.push(String(Math.round(val * 100) / 100));
+  }
+  return out.join(' ');
+}
+
+/* ---------- módulo opcional: inversiones y multimoneda ---------- */
+export const INV_TYPES = { acciones: 'Acciones', fondos: 'ETF / fondos', cripto: 'Criptomonedas', plazo: 'Plazo fijo / póliza', inmueble: 'Bienes raíces', otro: 'Otro' };
+export const invValue = x => r2((Number(x.units) || 0) * (Number(x.price) || 0) * (Number(x.fx) || 1)); // valor de mercado en USD
+export const invGain = x => r2(invValue(x) - (Number(x.cost) || 0));
+export const investTotal = () => (S.mods?.invest ? r2(S.investments.reduce((a, x) => a + invValue(x), 0)) : 0);
+
+/** Balance general: activos, cuentas por cobrar, pasivos y patrimonio neto */
+export function netWorth() {
+  const b = balances();
+  const sumK = (...k) => r2(S.accounts.filter(a => k.includes(a.kind)).reduce((x, a) => x + (b[a.id] || 0), 0));
+  const liquid = sumK('main', 'cash'), saved = sumK('meta', 'project'), invest = investTotal();
+  const open = dir => S.debts.filter(d => d.dir === dir).map(d => debtStats(d)).filter(st => !st.done);
+  const cobrar = r2(open('medeben').reduce((x, st) => x + st.left, 0) + S.clients.reduce((x, c) => x + clientPending(c.id).pending, 0));
+  const pasivos = r2(open('debo').reduce((x, st) => x + st.left, 0));
+  const activos = r2(liquid + saved + invest);
+  return { liquid, saved, invest, activos, cobrar, pasivos, neto: r2(activos + cobrar - pasivos) };
 }

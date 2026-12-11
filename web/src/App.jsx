@@ -114,12 +114,12 @@ function Island() {
             <motion.div key="c" className="isl-compact" initial={{ opacity: 0, filter: 'blur(6px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, filter: 'blur(6px)' }} transition={SPRING}>
               <span className={'isl-dot ' + (syncState === 'idle' ? 'ok' : syncState)} />
               <span className="num" style={{ fontWeight: 500 }}>{money(total)}</span>
-              {pend > 0 ? <span className="pill gold" style={{ height: 20 }}>{money(pend)} por repartir</span> : <span className="faint">{SYNC_TXT[syncState]}</span>}
+              {pend > 0 ? <span className="pill gold" style={{ height: 20 }}>{money(pend)} por asignar</span> : <span className="faint">{SYNC_TXT[syncState]}</span>}
             </motion.div>
           )}
           {mode === 'open' && (
             <motion.div key="o" className="isl-expanded" initial={{ opacity: 0, filter: 'blur(8px)' }} animate={{ opacity: 1, filter: 'blur(0px)' }} exit={{ opacity: 0, filter: 'blur(8px)' }} transition={SPRING}>
-              <div className="row between small"><span className="faint">Todo tu dinero</span><span className="row" style={{ gap: 6 }}><span className={'isl-dot ' + (syncState === 'idle' ? 'ok' : syncState)} /><span className="faint">{SYNC_TXT[syncState]}</span></span></div>
+              <div className="row between small"><span className="faint">Patrimonio neto</span><span className="row" style={{ gap: 6 }}><span className={'isl-dot ' + (syncState === 'idle' ? 'ok' : syncState)} /><span className="faint">{SYNC_TXT[syncState]}</span></span></div>
               <div className="isl-grid">
                 <div><b className="num">{money(total)}</b><span>Total</span></div>
                 <div><b className="num">{money(b.principal ?? 0)}</b><span>Banco</span></div>
@@ -128,7 +128,7 @@ function Island() {
               <div className="isl-acts">
                 <button onClick={() => startWizard('income')}><ArrowDownLeft />Ingreso</button>
                 <button onClick={() => startWizard('expense')}><ShoppingBag />Gasto</button>
-                {pend > 0 ? <button onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Repartir</button> : <button onClick={openPalette}><Search />Buscar</button>}
+                {pend > 0 ? <button onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Asignar</button> : <button onClick={openPalette}><Search />Buscar</button>}
               </div>
             </motion.div>
           )}

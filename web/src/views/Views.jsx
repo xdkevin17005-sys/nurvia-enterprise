@@ -3,8 +3,9 @@ import { useState } from 'react';
 import {
   S, r2, money, balances, totalOwn, KIND_NAMES, GENERIC_REMINDER, projectStats, clientPending, debtStats, colorFor, initials, fmtDate, periodReport,
   ymOf, todayISO, monthLabel, periodRange, sortTx, fmtDay, accName, project, memberRows, waLink, norm, save, uid, num,
-  acc, shiftMonth, periodStart, periodEnd, balanceSeries, periodTotals, expenseByCat, jobsOf,
+  acc, shiftMonth, periodStart, periodEnd, balanceSeries, periodTotals, expenseByCat, jobsOf, INV_TYPES, invValue, invGain, investTotal, netWorth,
 } from '@/core/core.js';
+import { Term } from '@/components/Term.jsx';
 import { motion } from 'motion/react';
 import { AreaChart, Donut, PairBars } from '@/components/charts.jsx';
 import { useData, useUI, ui, go, openSheet, toast } from '@/lib/app-state.js';
@@ -12,7 +13,7 @@ import { Ico } from '@/lib/icons.jsx';
 import { TxRow, Empty, MonthNav, Seg, Bar, BlurFade, MoneyTicker } from '@/components/kit.jsx';
 import SpotlightCard from '@/components/SpotlightCard.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
-import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit, ReminderCard, JobForm } from '@/sheets/forms.jsx';
+import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit, ReminderCard, JobForm, InvestForm } from '@/sheets/forms.jsx';
 
 const spot = { '--spotlight-card-surface': 'rgba(255,255,255,.035)', '--spotlight-card-border': 'rgba(238,241,247,.08)', '--spotlight-card-shadow': 'none' };
 const Avatar = ({ name, size }) => <div className="avatar" style={{ background: colorFor(name), ...(size ? { width: size, height: size, fontSize: size * 0.38, borderRadius: size / 3 } : {}) }}>{initials(name)}</div>;
@@ -51,7 +52,7 @@ export function Cuentas() {
         <div><h1>Cuentas y metas</h1><p>Total <b className="num">{money(totalOwn(b))}</b></p></div>
         <div className="row"><button className="btn btn-sm" onClick={() => startWizard('transfer')}><ArrowLeftRight />Mover</button><button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <AccountForm />)}><Plus />Meta</button></div>
       </div>
-      <div className="acc-sum"><h2>Dinero disponible</h2><span className="num">{money(sum(liquid))}</span></div>
+      <div className="acc-sum"><h2>Activos líquidos</h2><span className="num">{money(sum(liquid))}</span></div>
       <div className="acc-hero-grid">
         {main.map(a => (
           <BlurFade key={a.id}>
@@ -71,13 +72,25 @@ export function Cuentas() {
           ))}
           <BlurFade delay={0.06}>
             <div className="card">
-              <div className="row between"><span className="muted small">Guardado en metas</span><b className="num" style={{ fontSize: 20 }}>{money(sum(metas))}</b></div>
+              <div className="row between"><span className="muted small">Ahorro en metas</span><b className="num" style={{ fontSize: 20 }}>{money(sum(metas))}</b></div>
               <div className="stackbar" style={{ margin: '12px 0 0' }}>{metas.filter(a => b[a.id] > 0).map(a => <span key={a.id} title={`${a.name} ${money(b[a.id])}`} style={{ flexGrow: b[a.id], background: a.color }} />)}</div>
             </div>
           </BlurFade>
         </div>
       </div>
       {sec('Metas', metas)}
+      {S.mods?.invest && <>
+        <div className="acc-sum"><h2>Inversiones</h2><span className="num">{money(investTotal())}</span></div>
+        <div className="acc-cards">
+          {S.investments.map(x => { const g = invGain(x); return (
+            <div key={x.id} className="card tap acc-card" onClick={() => openSheet(() => <InvestForm id={x.id} />)}>
+              <div className="acc-top"><div className="acc-ico" style={{ background: '#5e5ce61f', color: '#5e5ce6' }}><Ico e="📈" /></div><div style={{ minWidth: 0 }}><div className="acc-name">{x.name}</div><div className="faint small">{INV_TYPES[x.type]} · {x.units} {x.currency !== 'USD' ? x.currency : 'u.'}</div></div></div>
+              <div className="acc-bal">{money(invValue(x))}</div>
+              <div className="acc-foot"><span className={'small num ' + (g >= 0 ? 'pos' : 'neg')}>{g >= 0 ? '▲ +' : '▼ '}{money(g)}{x.cost > 0 ? ` · ${(g / x.cost * 100).toFixed(1)}%` : ''}</span></div>
+            </div>); })}
+          <button className="card acc-card acc-add" onClick={() => openSheet(() => <InvestForm />)}><Plus />Agregar inversión</button>
+        </div>
+      </>}
       {sec('Cuentas de proyectos', S.accounts.filter(a => a.kind === 'project'))}
       {sec('Cuentas externas · no suman a tu total', S.accounts.filter(a => a.kind === 'external'))}
       <p className="faint small mt">Selecciona una cuenta para ajustar su saldo, modificar la meta o consultar sus movimientos.</p>
@@ -250,12 +263,12 @@ export function Deudas() {
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Deudas</h1><p>Cuentas por cobrar y por pagar, con plan de pagos</p></div>
+        <div><h1>Deudas</h1><p>Cuentas por cobrar y pasivos, con plan de pagos</p></div>
         <button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <DebtForm dir={tab} />)}><Plus />Deuda</button>
       </div>
-      <Seg id="debts" value={tab} onChange={v => ui.set({ debtTab: v })} options={[['medeben', 'Por cobrar'], ['debo', 'Por pagar']]} />
+      <Seg id="debts" value={tab} onChange={v => ui.set({ debtTab: v })} options={[['medeben', 'Por cobrar'], ['debo', 'Pasivos']]} />
       <div className="card" style={{ marginBottom: 14 }}>
-        <div className="muted small">{tab === 'debo' ? 'Total por pagar' : 'Total por cobrar'}</div>
+        <div className="muted small">{tab === 'debo' ? 'Total de pasivos' : 'Total de cuentas por cobrar'}</div>
         <div className={'num ' + (totalLeft + projTotal > 0 ? 'neg' : '')} style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}><MoneyTicker value={r2(totalLeft + projTotal)} id={'debt-' + tab} /></div>
         {projTotal > 0 && <div className="muted small">{money(totalLeft)} en préstamos · {money(projTotal)} pendiente de proyectos</div>}
       </div>
@@ -315,10 +328,17 @@ export function Informes() {
   };
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Informes</h1><p>Cada mes se cierra el día {S.cutDay} y su resumen queda aquí</p></div></div>
+      <div className="page-head"><div><h1>Informes</h1><p>Cada periodo se cierra el día {S.cutDay} y su resumen queda aquí</p></div></div>
+      {(() => { const w = netWorth(); const rows = [['Activos líquidos', w.liquid, ''], ['Ahorro en metas y proyectos', w.saved, ''], ...(S.mods?.invest ? [['Inversiones (valor de mercado)', w.invest, '']] : []), ['Cuentas por cobrar', w.cobrar, ''], ['Pasivos', -w.pasivos, 'neg']];
+        return <BlurFade><div className="card bs-card" style={{ marginBottom: 14 }}>
+          <h2>Balance general <span className="end faint small">a hoy</span></h2>
+          {rows.map(([n, v, c]) => <div className="flow-line" key={n}><span className="lbl"><Term k={n.startsWith('Inversiones') ? 'Valor de mercado' : n}>{n}</Term></span><span className={'num ' + c}>{v < 0 ? '−' : ''}{money(Math.abs(v))}</span></div>)}
+          <div className="flow-line total"><span className="lbl"><Term>Patrimonio neto</Term></span><span className={'num ' + (w.neto < 0 ? 'neg' : 'pos')}>{money(w.neto)}</span></div>
+          <p className="faint small" style={{ margin: '10px 0 0' }}>Razón de endeudamiento: {w.activos > 0 ? Math.round(w.pasivos / w.activos * 100) : 0}% de tus activos.</p>
+        </div></BlurFade>; })()}
       {periods.length > 0 && (
         <BlurFade><div className="card" style={{ marginBottom: 14 }}>
-          <h2>Últimos 6 meses <span className="end faint small">Ingresos frente a gastos</span></h2>
+          <h2>Últimos 6 meses <span className="end faint small">Ingresos frente a egresos</span></h2>
           <PairBars data={hist} label={d => short(d.ym)} height={160} />
         </div></BlurFade>
       )}
@@ -328,8 +348,8 @@ export function Informes() {
         const free = r2(r.m.incomeA - r.m.dist - r.spent);
         const where = [
           ...r.m.byRule.filter(x => x.amount > 0).map(x => ({ name: x.name, v: x.amount, color: acc(x.accountId)?.color || '#4d8dff' })),
-          ...(r.spent > 0 ? [{ name: 'Gastos', v: r.spent, color: '#ff453a' }] : []),
-          ...(free > 0 ? [{ name: 'Disponible', v: free, color: 'rgba(238,241,247,.35)' }] : []),
+          ...(r.spent > 0 ? [{ name: 'Egresos', v: r.spent, color: '#ff453a' }] : []),
+          ...(free > 0 ? [{ name: 'Flujo neto', v: free, color: 'rgba(238,241,247,.35)' }] : []),
         ];
         return (
           <BlurFade key={ym} delay={0.04 * i}>
@@ -338,9 +358,9 @@ export function Informes() {
               <p className="faint small" style={{ margin: '-8px 0 14px' }}>{periodRange(ym)} · {r.n} movimientos</p>
               <div className="rep-kpis">
                 <div className="kpi"><span>Ingresos</span><b className="num pos">{money(r.m.incomeA)}</b></div>
-                <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(r.m.dist)}</b></div>
-                <div className="kpi"><span>Gastos</span><b className="num neg">{money(r.spent)}</b></div>
-                <div className="kpi"><span>Te quedó libre</span><b className={'num ' + (free < 0 ? 'neg' : '')}>{money(free)}</b></div>
+                <div className="kpi"><span>Ahorro</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(r.m.dist)}</b></div>
+                <div className="kpi"><span>Egresos</span><b className="num neg">{money(r.spent)}</b></div>
+                <div className="kpi"><span>Flujo neto</span><b className={'num ' + (free < 0 ? 'neg' : '')}>{money(free)}</b></div>
               </div>
               <div className="rep-grid">
                 <div><div className="group-label" style={{ marginTop: 0 }}>¿A dónde fue tu dinero?</div>{where.length ? <Donut items={where} center={money(r.m.incomeA)} sub="ingresos" size={140} thick={16} /> : <p className="faint small">Sin datos</p>}</div>
@@ -392,9 +412,9 @@ export function Movimientos() {
       </div>
       <BlurFade delay={0.08}><div className="card">
         <div className="row between wrap" style={{ marginBottom: 10 }}>
-          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Entre mis cuentas']]} />
+          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Transferencias']]} />
         </div>
-        <div className="mv-totals"><span>Entró <b className="num pos">{money(inc)}</b></span><span>Salió <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>
+        <div className="mv-totals"><span>Ingresos <b className="num pos">{money(inc)}</b></span><span>Egresos <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>
         <div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos de este tipo en este mes.</Empty>}</div>
       </div></BlurFade>
     </div>

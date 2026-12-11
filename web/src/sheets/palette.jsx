@@ -27,7 +27,7 @@ const COMMANDS = () => [
   { ico: '🛒', t: 'Registrar gasto', k: 'gasto pagar compra', run: () => startWizard('expense') },
   { ico: '⇄', t: 'Transferir dinero entre cuentas', k: 'transferir meta mover', run: () => startWizard('transfer') },
   { ico: '📌', t: 'Ingresos fijos de hoy', k: 'fijos tania yomaira paola', run: () => openSheet(() => <FixedIncome />) },
-  { ico: '🎯', t: 'Repartir a mis metas', k: 'repartir efectivo pagate primero distribuir', run: () => openSheet(() => <DistPlan />) },
+  { ico: '🎯', t: 'Asignar ingresos a metas', k: 'repartir efectivo pagate primero distribuir', run: () => openSheet(() => <DistPlan />) },
   { ico: '🧩', t: 'Nuevo trabajo único', k: 'trabajo unico cliente encargo', run: () => openSheet(() => <JobForm />) },
   { ico: '📁', t: 'Nuevo proyecto', k: 'curso proyecto crear', run: () => openSheet(() => <ProjectForm />) },
   { ico: '👤', t: 'Nuevo cliente', k: 'cliente crear', run: () => openSheet(() => <ClientForm />) },

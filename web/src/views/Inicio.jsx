@@ -3,7 +3,8 @@ import { MeshGradient } from '@paper-design/shaders-react';
 import { ArrowRight, ChevronRight, ChevronDown, Check, Lock } from 'lucide-react';
 import { SY } from '@/core/sync.js';
 import { Bienvenida } from '@/sheets/onboarding.jsx';
-import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, acc, cat, debtStats, clientPending, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
+import { Term } from '@/components/Term.jsx';
+import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, investTotal, INV_TYPES, acc, cat, debtStats, clientPending, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
 import { useData, go, openSheet, useMedia } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
 import { MoneyTicker, Empty, MonthNav, BlurFade } from '@/components/kit.jsx';
@@ -44,7 +45,8 @@ export default function Inicio() {
   const clientOwed = S.clients.map(c => ({ c, ...clientPending(c.id) })).filter(x => x.pending > 0);
   const meDeben = r2(owedDebts.reduce((a, x) => a + x.st.left, 0) + clientOwed.reduce((a, x) => a + x.pending, 0));
   const debo = r2(myDebts.reduce((a, x) => a + x.st.left, 0));
-  const neto = r2(total + meDeben - debo); // patrimonio: tu dinero + lo que te deben − lo que debes
+  const invest = investTotal();
+  const neto = r2(total + invest + meDeben - debo); // patrimonio neto: activos + cuentas por cobrar − pasivos
   const cobros = new Set(dueCollections().map(x => x.d.id));
   const people = [
     ...owedDebts.map(({ d, st }) => ({ k: d.id, name: d.person, sub: d.concept || (d.job ? 'Trabajo único' : 'Te debe'), v: st.left, dir: 'in', alert: cobros.has(d.id) || st.overdue, when: st.next, open: () => openSheet(() => <DebtDetail id={d.id} />) })),
@@ -62,24 +64,25 @@ export default function Inicio() {
 
   const heroCard = (
     <BlurFade delay={dl()} offset={10} blur="10px" style={{ order: 1 }}>
-      <div className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver historial">
+      <div className="hero tap-hero" onClick={() => go('movimientos')}>
         <div className="hero-bg">
           <MeshGradient style={{ width: '100%', height: '100%' }} colors={['#000000', '#0a2a66', '#0a84ff', '#1b1464', '#5e5ce6']} distortion={0.7} swirl={0.3} speed={reduce ? 0 : 0.12} />
         </div>
-        <div className="row between"><div className="label">Todo tu dinero</div><span className="hero-go">Historial <ChevronRight size={15} /></span></div>
+        <div className="row between"><div className="label"><Term>Patrimonio neto</Term></div><button className="hero-go" onClick={e => { e.stopPropagation(); go('movimientos'); }}>Historial <ChevronRight size={15} /></button></div>
         <div className="total"><MoneyTicker value={neto} id="total" /></div>
         <div className="hero-groups">
           <div className="hg">
-            <div className="hg-h"><span>Disponible</span><b className="num">{money(liquidSum)}</b></div>
+            <div className="hg-h"><span><Term>Activos líquidos</Term></span><b className="num">{money(liquidSum)}</b></div>
             {liquid.map(a => <div className="hg-r" key={a.id}><span><Ico e={a.icon} size={14} />{a.name}</span><span className="num">{money(b[a.id])}</span></div>)}
           </div>
           <div className="hg">
-            <div className="hg-h"><span>Ahorrado</span><b className="num">{money(r2(metasSum + projSum))}</b></div>
+            <div className="hg-h"><span>Ahorro e inversión</span><b className="num">{money(r2(metasSum + projSum + invest))}</b></div>
             <div className="hg-r"><span><Ico e="🎯" size={14} />En {metas.length} metas</span><span className="num">{money(metasSum)}</span></div>
             {projAccs.length > 0 && <div className="hg-r"><span><Ico e="📁" size={14} />En proyectos</span><span className="num">{money(projSum)}</span></div>}
+            {S.mods?.invest && <div className="hg-r"><span><Ico e="📈" size={14} />Inversiones</span><span className="num">{money(invest)}</span></div>}
           </div>
         </div>
-        <p className="hero-note">{money(total)} en tus cuentas{meDeben > 0 ? ` + ${money(meDeben)} que te deben` : ''}{debo > 0 ? ` − ${money(debo)} que debes` : ''}</p>
+        <p className="hero-note">Activos {money(r2(total + invest))}{meDeben > 0 ? ` + por cobrar ${money(meDeben)}` : ''}{debo > 0 ? ` − pasivos ${money(debo)}` : ''}</p>
       </div>
     </BlurFade>
   );
@@ -98,9 +101,9 @@ export default function Inicio() {
   const distCard = pend > 0 && (
     <BlurFade delay={dl()} style={{ order: 3 }}>
       <SpotlightCard className="card" style={{ '--spotlight-card-surface': 'rgba(59,130,246,.07)', '--spotlight-card-border': 'rgba(96,165,250,.28)', '--spotlight-card-shadow': 'none' }} spotlightColor="#60a5fa" intensity={0.12}>
-        <h2><Ico e="🎯" />Dinero por repartir <span className="end num pos">{money(pend)}</span></h2>
-        <p className="muted small" style={{ margin: '-6px 0 14px' }}>Revisa cuánto corresponde a cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
-        <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Repartir ahora</button>
+        <h2><Ico e="🎯" /><Term>Ingresos por asignar</Term> <span className="end num pos">{money(pend)}</span></h2>
+        <p className="muted small" style={{ margin: '-6px 0 14px' }}>Según tus reglas de «págate primero»: revisa el monto de cada meta, haz las transferencias en tu banco y confírmalas aquí.</p>
+        <button className="btn btn-primary" onClick={() => openSheet(() => <DistPlan />)}>Asignar ahora</button>
       </SpotlightCard>
     </BlurFade>
   );
@@ -108,10 +111,10 @@ export default function Inicio() {
   const owesCard = (
     <BlurFade delay={dl()} style={{ order: 4 }}>
       <div className="card">
-        <h2><Ico e="🤝" />Por cobrar y por pagar <a className="link end" href="#deudas" onClick={e => { e.preventDefault(); go('deudas'); }}>Deudas <ArrowRight size={14} /></a></h2>
+        <h2><Ico e="🤝" />Cuentas por cobrar y pasivos <a className="link end" href="#deudas" onClick={e => { e.preventDefault(); go('deudas'); }}>Deudas <ArrowRight size={14} /></a></h2>
         <div className="owe-tiles">
-          <button className="owe-tile" onClick={() => go('deudas', null, 'medeben')}><span className="muted small">Por cobrar</span><b className={'num ' + (meDeben > 0 ? 'neg' : '')}><MoneyTicker value={meDeben} id="medeben" /></b><span className="faint xs">{owedDebts.length + clientOwed.length} {owedDebts.length + clientOwed.length === 1 ? 'persona' : 'personas'}</span></button>
-          <button className="owe-tile" onClick={() => go('deudas', null, 'debo')}><span className="muted small">Por pagar</span><b className={'num ' + (debo > 0 ? 'neg' : '')}><MoneyTicker value={debo} id="debo" /></b><span className="faint xs">{myDebts.length ? `${myDebts.length} pendiente${myDebts.length > 1 ? 's' : ''}` : 'Sin deudas'}</span></button>
+          <button className="owe-tile" onClick={() => go('deudas', null, 'medeben')}><span className="muted small">Cuentas por cobrar</span><b className={'num ' + (meDeben > 0 ? 'neg' : '')}><MoneyTicker value={meDeben} id="medeben" /></b><span className="faint xs">{owedDebts.length + clientOwed.length} {owedDebts.length + clientOwed.length === 1 ? 'persona' : 'personas'}</span></button>
+          <button className="owe-tile" onClick={() => go('deudas', null, 'debo')}><span className="muted small">Pasivos</span><b className={'num ' + (debo > 0 ? 'neg' : '')}><MoneyTicker value={debo} id="debo" /></b><span className="faint xs">{myDebts.length ? `${myDebts.length} pendiente${myDebts.length > 1 ? 's' : ''}` : 'Sin deudas'}</span></button>
         </div>
         {people.length > 0 && <div className="tx-list" style={{ marginTop: 10 }}>{people.slice(0, 5).map(x => (
           <div className="tx" key={x.k} onClick={x.open}>
@@ -157,21 +160,21 @@ export default function Inicio() {
     <BlurFade delay={dl()} style={{ order: 7 }}>
       <div className="card">
         <h2>Resumen del mes <MonthNav /></h2>
-        <p className="faint small" style={{ margin: '-8px 0 14px' }}>Del {periodRange(S.month).replace(' – ', ' al ')}{S.month === ymOf(todayISO()) ? ' · mes actual' : ''}</p>
+        <p className="faint small" style={{ margin: '-8px 0 14px' }}><Term>Periodo</Term> {periodRange(S.month)}{S.month === ymOf(todayISO()) ? ' · en curso' : ''}</p>
         <div className="kpis">
-          <div className="kpi"><span>Entró</span><b className="num pos">{money(m.incomeA)}</b></div>
-          <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(m.dist)}</b><small className="faint">{pctOf(m.dist)}% de lo que entró</small></div>
-          <div className="kpi"><span>Gastado</span><b className="num neg">{money(m.expTotal)}</b><small className="faint">{pctOf(m.expTotal)}% de lo que entró</small></div>
+          <div className="kpi"><span>Ingresos</span><b className="num pos">{money(m.incomeA)}</b></div>
+          <div className="kpi"><span>Ahorro</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(m.dist)}</b><small className="faint"><Term>Tasa de ahorro</Term> {pctOf(m.dist)}%</small></div>
+          <div className="kpi"><span><Term>Egresos</Term></span><b className="num neg">{money(m.expTotal)}</b><small className="faint">{pctOf(m.expTotal)}% de los ingresos</small></div>
         </div>
-        {flow.length ? <Donut items={flow} center={money(m.incomeA)} sub="ingresos del mes" size={156} /> : <Empty e="📊">Aún no hay movimientos en este mes.</Empty>}
+        {flow.length ? <Donut items={flow} center={money(m.incomeA)} sub="ingresos del periodo" size={156} /> : <Empty e="📊">Aún no hay movimientos en este mes.</Empty>}
         <div className={'month-saldo ' + (m.saldo >= 0 ? 'ok' : 'bad')}>
-          <span>{m.saldo >= 0 ? 'Te queda libre este mes' : 'Usaste más de lo que entró este mes (salió de meses anteriores)'}</span><b className="num">{money(m.saldo)}</b>
+          <span>{m.saldo >= 0 ? <><Term>Flujo neto</Term> del periodo</> : <><Term>Flujo neto</Term> negativo: egresos mayores a ingresos, cubierto con saldo anterior</>}</span><b className="num">{money(m.saldo)}</b>
         </div>
         <button className="link mt" onClick={() => setDetail(v => !v)}>{detail ? 'Ocultar detalle' : 'Ver detalle'} <ChevronDown size={14} style={{ transform: detail ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} /></button>
         {detail && <div style={{ marginTop: 8 }}>
           <div className="flow-line"><span className="lbl">Ingresos</span><span className="num pos">{money(m.incomeA)}</span></div>
           {Object.entries(m.byType).map(([k, v]) => <div className="flow-line sub" key={k}><span className="lbl">{typeNames[k] || SRC_TYPES[k]?.name || k}</span><span className="num">{money(v)}</span></div>)}
-          <div className="flow-line total"><span className="lbl">Ahorro automático a tus metas</span><span className="num">-{money(m.dist)}</span></div>
+          <div className="flow-line total"><span className="lbl">Págate primero (ahorro programado)</span><span className="num">-{money(m.dist)}</span></div>
           {m.byRule.filter(r => r.pct > 0 || r.amount > 0).map(r => <div className="flow-line sub" key={r.id}><span className="lbl"><i className="dot" style={{ background: acc(r.accountId)?.color || '#888' }} />{r.name} <span className="faint">{r.pct}%</span></span><span className="num">{money(r.amount)}</span></div>)}
           <div className="flow-line total"><span className="lbl">Gastos</span><span className="num">-{money(m.expTotal)}</span></div>
           {m.byGroup.map(g => <div className="flow-line sub" key={g.g}><span className="lbl"><i className="dot" style={{ background: g.color }} />{g.name}</span><span className="num">{money(g.amount)}</span></div>)}
@@ -185,7 +188,7 @@ export default function Inicio() {
   return (
     <div className="page">
       <div className={'home-head ' + (scrolled ? 'stuck' : '')}>
-        <div className="home-title"><p className="eyebrow">Tu mes: {periodRange(S.month)}</p><h1>Resumen financiero</h1></div>
+        <div className="home-title"><p className="eyebrow">Periodo {periodRange(S.month)}</p><h1>Resumen financiero</h1></div>
         <InlineSearch compact={scrolled} />
       </div>
       {S.tx.length === 0 && (
