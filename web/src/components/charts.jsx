@@ -14,7 +14,7 @@ const tipRow = (value, name, item) => (
 );
 
 /** saldo día a día, tipo gráfica de inversión */
-export function AreaChart({ data, color = '#60a5fa', height = 180, fmtLabel = fmtDate }) {
+export function AreaChart({ data, color = '#0a84ff', height = 180, fmtLabel = fmtDate }) {
   const n = data.length;
   const first = data[0]?.v ?? 0, last = data[n - 1]?.v ?? 0, diff = last - first;
   const config = { v: { label: 'Tu dinero', color } };
@@ -75,7 +75,7 @@ export function Donut({ items, size = 150, thick = 18, center, sub }) {
 }
 
 /** barras dobles por periodo: ingresos frente a gastos */
-export function PairBars({ data, height = 150, a = { key: 'inc', name: 'Ingresos', color: '#4ade80' }, b = { key: 'exp', name: 'Gastos', color: '#f87171' }, label }) {
+export function PairBars({ data, height = 150, a = { key: 'inc', name: 'Ingresos', color: '#30d158' }, b = { key: 'exp', name: 'Gastos', color: '#ff453a' }, label }) {
   const config = { [a.key]: { label: a.name, color: a.color }, [b.key]: { label: b.name, color: b.color } };
   const rows = data.map(d => ({ ...d, lbl: label(d) }));
   return (

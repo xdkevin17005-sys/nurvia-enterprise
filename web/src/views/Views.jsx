@@ -319,7 +319,7 @@ export function Informes() {
         const free = r2(r.m.incomeA - r.m.dist - r.spent);
         const where = [
           ...r.m.byRule.filter(x => x.amount > 0).map(x => ({ name: x.name, v: x.amount, color: acc(x.accountId)?.color || '#4d8dff' })),
-          ...(r.spent > 0 ? [{ name: 'Gastos', v: r.spent, color: '#f87171' }] : []),
+          ...(r.spent > 0 ? [{ name: 'Gastos', v: r.spent, color: '#ff453a' }] : []),
           ...(free > 0 ? [{ name: 'Disponible', v: free, color: 'rgba(238,241,247,.35)' }] : []),
         ];
         return (
@@ -329,7 +329,7 @@ export function Informes() {
               <p className="faint small" style={{ margin: '-8px 0 14px' }}>{periodRange(ym)} · {r.n} movimientos</p>
               <div className="rep-kpis">
                 <div className="kpi"><span>Ingresos</span><b className="num pos">{money(r.m.incomeA)}</b></div>
-                <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: '#93c5fd' }}>{money(r.m.dist)}</b></div>
+                <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(r.m.dist)}</b></div>
                 <div className="kpi"><span>Gastos</span><b className="num neg">{money(r.spent)}</b></div>
                 <div className="kpi"><span>Te quedó libre</span><b className={'num ' + (free < 0 ? 'neg' : '')}>{money(free)}</b></div>
               </div>
@@ -374,7 +374,7 @@ export function Movimientos() {
       <div className="mv-charts">
         <BlurFade><div className="card">
           <h2>Tu dinero <span className="range-chips">{[['mes', 'Mes'], ['3m', '3 meses'], ['6m', '6 meses']].map(([k, l]) => <button key={k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}</span></h2>
-          <AreaChart data={series} color="#60a5fa" height={190} />
+          <AreaChart data={series} color="#0a84ff" height={190} />
         </div></BlurFade>
         <BlurFade delay={0.05}><div className="card">
           <h2>Ingresos y gastos</h2>

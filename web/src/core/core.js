@@ -27,16 +27,18 @@ export const isoAdd = (iso, freq, k) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 export const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
-export const PALETTE = ['#4d8dff', '#f2c45a', '#74b9ff', '#ff7f6e', '#b59cff', '#5fd4d0', '#ffa94d', '#f78fb3'];
+export const PALETTE = ['#0a84ff', '#ffd60a', '#64d2ff', '#ff453a', '#bf5af2', '#63e6e2', '#ff9f0a', '#ff375f', '#30d158', '#5e5ce6'];
+/* colores anteriores → colores del sistema de Apple */
+const APPLE = { '#4d8dff': '#0a84ff', '#f2c45a': '#ffd60a', '#74b9ff': '#64d2ff', '#ff7f6e': '#ff453a', '#b59cff': '#bf5af2', '#5fd4d0': '#63e6e2', '#ffa94d': '#ff9f0a', '#f78fb3': '#ff375f', '#5fa8ff': '#5e5ce6', '#e5bf63': '#ff9f0a' };
 export const colorFor = s => PALETTE[[...String(s)].reduce((a, c) => a + c.charCodeAt(0), 0) % PALETTE.length];
 export const norm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 /* ================= estado ================= */
 export const KEY = 'nubia-v1';
 export const GROUPS = {
-  indispensable: { name: 'Indispensables', color: '#74b9ff', icon: '🧱' },
-  necesario: { name: 'Necesarios', color: '#f2c45a', icon: '🧰' },
-  innecesario: { name: 'Innecesarios', color: '#ff7f6e', icon: '🎈' },
+  indispensable: { name: 'Indispensables', color: '#64d2ff', icon: '🧱' },
+  necesario: { name: 'Necesarios', color: '#ff9f0a', icon: '🧰' },
+  innecesario: { name: 'Innecesarios', color: '#ff453a', icon: '🎈' },
 };
 export const SRC_TYPES = {
   fijo: { name: 'Fijo', color: '#34d399' },
@@ -100,6 +102,7 @@ export function migrate() {
   if (!S.carry) S.carry = {};
   if (!S.prio) S.prio = {};
   if (!S.prioLog) S.prioLog = {};
+  for (const x of [...S.accounts, ...S.projects]) if (x.color && APPLE[x.color.toLowerCase()]) x.color = APPLE[x.color.toLowerCase()];
   if (!S.accounts.some(a => a.kind === 'external')) S.accounts.push({ id: 'mami', name: 'Cuenta de mami', kind: 'external', icon: '👩', color: '#f78fb3', goal: 0 });
 }
 migrate();

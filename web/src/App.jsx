@@ -180,7 +180,7 @@ export default function App() {
       <TabBar view={view} />
       <Island />
       <SheetHost />
-      <Toaster theme="dark" position={desk ? 'bottom-right' : 'top-center'} offset={desk ? 20 : 64} toastOptions={{ style: { background: '#f3ead7', color: '#0b111e', border: 0, borderRadius: 16, fontFamily: 'var(--font)' } }} />
+      <Toaster theme="dark" position={desk ? 'bottom-right' : 'top-center'} offset={desk ? 20 : 64} toastOptions={{ style: { background: 'rgba(44,44,46,.92)', color: '#fff', border: 0, borderRadius: 14, backdropFilter: 'blur(20px)', fontFamily: 'var(--font)' } }} />
     </div>
   );
 }

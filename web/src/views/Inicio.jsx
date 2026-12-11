@@ -60,7 +60,7 @@ export default function Inicio() {
     <BlurFade delay={dl()} offset={10} blur="10px" style={{ order: 1 }}>
       <section className="hero tap-hero" role="button" tabIndex={0} onClick={() => go('movimientos')} onKeyDown={e => e.key === 'Enter' && go('movimientos')} aria-label="Ver movimientos">
         <div className="hero-bg">
-          <MeshGradient style={{ width: '100%', height: '100%' }} colors={['#0b111e', '#16306b', '#2a5bd7', '#0e1a36', '#c9a24f']} distortion={0.8} swirl={0.35} speed={reduce ? 0 : 0.18} />
+          <MeshGradient style={{ width: '100%', height: '100%' }} colors={['#000000', '#0a2a66', '#0a84ff', '#1b1464', '#5e5ce6']} distortion={0.7} swirl={0.3} speed={reduce ? 0 : 0.12} />
         </div>
         <div className="row between"><div className="label">Patrimonio total</div><span className="hero-go">Movimientos <ChevronRight size={15} /></span></div>
         <div className="total"><MoneyTicker value={neto} id="total" /></div>
@@ -155,7 +155,7 @@ export default function Inicio() {
         <p className="faint small" style={{ margin: '-8px 0 14px' }}>Periodo {periodRange(S.month)}{S.month === ymOf(todayISO()) ? ' · en curso' : ''}</p>
         <div className="kpis">
           <div className="kpi"><span>Entró</span><b className="num pos">{money(m.incomeA)}</b></div>
-          <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: '#93c5fd' }}>{money(m.dist)}</b><small className="faint">{pctOf(m.dist)}% de lo que entró</small></div>
+          <div className="kpi"><span>A tus metas</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(m.dist)}</b><small className="faint">{pctOf(m.dist)}% de lo que entró</small></div>
           <div className="kpi"><span>Gastado</span><b className="num neg">{money(m.expTotal)}</b><small className="faint">{pctOf(m.expTotal)}% de lo que entró</small></div>
         </div>
         {flow.length ? <Donut items={flow} center={money(m.incomeA)} sub="ingresos del mes" size={156} /> : <Empty e="📊">Aún no hay movimientos en este mes.</Empty>}
