@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, LayoutGroup } from 'motion/react';
 import { Toaster } from 'sonner';
-import { Search, Plus, Cloud, ChartColumn, List, Settings, ArrowDownLeft, ShoppingBag, CircleCheck, RefreshCw, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Search, Plus, Cloud, Target, ChartColumn, List, Settings, ArrowDownLeft, ShoppingBag, CircleCheck, RefreshCw, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { S, project, money, balances, totalOwn, pendingCash, r2 } from '@/core/core.js';
 import { SY, syncState, syncNow, startSync, setSyncNotifier } from '@/core/sync.js';
 import { useUI, useData, go, openSheet, toast, useIsland, useMedia } from '@/lib/app-state.js';
@@ -13,8 +13,9 @@ import { QuickMenu, DistPlan } from '@/sheets/forms.jsx';
 import Inicio from '@/views/Inicio.jsx';
 import Ajustes from '@/views/Ajustes.jsx';
 import { Cuentas, Clientes, Proyecto, Deudas, Informes, Movimientos } from '@/views/Views.jsx';
+import Plan from '@/views/Plan.jsx';
 
-const VIEWS = { inicio: Inicio, cuentas: Cuentas, clientes: Clientes, proyecto: Proyecto, deudas: Deudas, informes: Informes, movimientos: Movimientos, ajustes: Ajustes };
+const VIEWS = { inicio: Inicio, cuentas: Cuentas, clientes: Clientes, proyecto: Proyecto, deudas: Deudas, plan: Plan, informes: Informes, movimientos: Movimientos, ajustes: Ajustes };
 const SPRING = { type: 'spring', bounce: 0, duration: 0.45 };
 
 function Brand() {
@@ -72,6 +73,7 @@ function TopBar() {
       <div className="topbar-actions">
         <button className="icon-btn" onClick={openPalette} aria-label="Buscar"><Search /><span className="ib-lbl">Buscar</span></button>
         <SyncButton />
+        <button className="icon-btn" onClick={() => go('plan')} aria-label="Plan"><Target /><span className="ib-lbl">Plan</span></button>
         <button className="icon-btn" onClick={() => go('informes')} aria-label="Informes"><ChartColumn /><span className="ib-lbl">Informes</span></button>
         <button className="icon-btn" onClick={() => go('movimientos')} aria-label="Historial"><List /><span className="ib-lbl">Historial</span></button>
         <button className="icon-btn" onClick={() => go('ajustes')} aria-label="Ajustes"><Settings /><span className="ib-lbl">Ajustes</span></button>

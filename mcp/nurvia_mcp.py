@@ -6,7 +6,7 @@ Los datos viven en data.json del repositorio privado de GitHub (el mismo que usa
 Token: variable NURVIA_TOKEN o, si no existe, el de `gh auth token`.
 Sin dependencias externas: solo Python 3.
 """
-import base64, datetime, json, os, random, string, subprocess, sys, time, unicodedata, urllib.error, urllib.request
+import base64, datetime, json, os, random, re, string, subprocess, sys, time, unicodedata, urllib.error, urllib.request
 
 REPO = os.environ.get('NURVIA_REPO', 'xdkevin17005-sys/nurvia-data')
 API = f'https://api.github.com/repos/{REPO}/contents/data.json'
@@ -163,8 +163,10 @@ def balances(doc):
         ty, amt = t['type'], t['amount']
         if ty in ('income', 'debt_in', 'adjust') and t.get('to') in b:
             b[t['to']] += amt
-        elif ty in ('expense', 'debt_out') and t.get('from') in b:
-            b[t['from']] -= amt
+        elif ty in ('expense', 'debt_out', 'invest') and t.get('from') in b:
+            b[t['from']] -= amt  # 'invest': el dinero sale de la cuenta hacia una inversión
+        elif ty == 'divest' and t.get('to') in b:
+            b[t['to']] += amt  # 'divest': vuelve de una inversión a la cuenta
         elif ty == 'transfer':
             if t.get('from') in b: b[t['from']] -= amt
             if t.get('to') in b: b[t['to']] += amt
@@ -184,6 +186,33 @@ def apply_rules(doc, parent_id, amount, frm, date):
             doc['tx'].append({'id': uid(), 'type': 'transfer', 'amount': a, 'from': frm, 'to': r['accountId'], 'date': date, 'ruleId': r['id'], 'parent': parent_id, 'note': r['name']})
             out.append(f"{r['name']} {r['pct']}% → {money(a)}")
     return out
+
+
+def enrich_expense(doc, t):
+    """Reglas automáticas: etiquetas y comercio según la nota (la categoría que se pidió no se cambia). Devuelve un aviso o ''."""
+    n = norm(t.get('note') or '')
+    tags = set(t.get('tags') or []) | {w.lower() for w in re.findall(r'#([\w-]+)', t.get('note') or '')}
+    hit = None
+    for r in doc.get('autoRules', []):
+        if r.get('on', True) is False: continue
+        if any(len(norm(w).strip()) > 1 and norm(w).strip() in n for w in r.get('words', [])):
+            hit = r; break
+    if hit:
+        tags |= set(hit.get('tags') or [])
+        if hit.get('merchant') and not t.get('merchant'): t['merchant'] = hit['merchant']
+    if tags: t['tags'] = sorted(tags)
+    return ' (regla automática aplicada)' if hit else ''
+
+
+def budget_note(doc, cat_id, date):
+    """Aviso si el gasto deja la categoría cerca o por encima de su presupuesto del periodo."""
+    limit = float((doc.get('budgets') or {}).get(cat_id) or 0)
+    if limit <= 0: return ''
+    cut = doc.get('cutDay', 5); ym = period(date, cut)
+    spent = r2(sum(t['amount'] for t in doc['tx'] if t['type'] == 'expense' and t.get('categoryId') == cat_id and period(t['date'], cut) == ym))
+    if spent > limit: return f' 🚨 Te pasaste del presupuesto: {money(spent)} de {money(limit)}.'
+    if spent >= limit * 0.8: return f' ⚠️ Ya gastaste {money(spent)} de {money(limit)} de presupuesto.'
+    return ''
 
 
 def paid(doc, pid, cid):
@@ -239,6 +268,12 @@ def t_resumen(a):
         for f in fx:
             ok = any(t['type'] == 'expense' and t.get('fixedId') == f['id'] and period(t['date'], cut) == ym for t in doc['tx'])
             lines.append(f"- {f['name']} {money(f['amount'])} (día {f['day']}): {'pagado' if ok else 'PENDIENTE'}")
+    bud = {k: float(v) for k, v in (doc.get('budgets') or {}).items() if cats.get(k) and float(v or 0) > 0}
+    if bud:
+        lines.append('\n## Presupuesto del mes')
+        for k, lim in bud.items():
+            sp = r2(sum(t['amount'] for t in txs if t['type'] == 'expense' and t.get('categoryId') == k))
+            lines.append(f"- {cats[k]['name']}: {money(sp)} de {money(lim)}" + (' 🚨 te pasaste' if sp > lim else ' ⚠️ casi' if sp >= lim * 0.8 else ''))
     clients = {c['id']: c for c in doc['clients']}
     owes = []
     for p in doc['projects']:
@@ -286,10 +321,13 @@ def t_gasto(a):
             doc['categories'].append(c)
         acc = account(doc, a.get('cuenta'))
         fx = [f for f in doc.get('fixedExp', []) if f.get('categoryId') == c['id'] or words(f['name']) == words(name)]
-        doc['tx'].append({'id': uid(), 'type': 'expense', 'amount': amount, 'categoryId': c['id'], 'from': acc['id'], 'date': a.get('fecha') or today(), 'note': a.get('nota', ''), 'fixedId': fx[0]['id'] if fx else None})
+        t = {'id': uid(), 'type': 'expense', 'amount': amount, 'categoryId': c['id'], 'from': acc['id'], 'date': a.get('fecha') or today(), 'note': a.get('nota', ''), 'fixedId': fx[0]['id'] if fx else None}
+        extra = enrich_expense(doc, t)
+        doc['tx'].append(t)
         left = balances(doc)[acc['id']]
         warn = f' ⚠️ {acc["name"]} queda en {money(left)}.' if left < 0 else ''
-        return f"✅ Gasto registrado: {money(amount)} en {c['name']} ({GROUPS.get(c['group'])}) desde {acc['name']}.{warn}"
+        tags = f" Etiquetas: {' '.join('#' + x for x in t['tags'])}." if t.get('tags') else ''
+        return f"✅ Gasto registrado: {money(amount)} en {c['name']} ({GROUPS.get(c['group'])}) desde {acc['name']}.{tags}{warn}{extra}{budget_note(doc, c['id'], t['date'])}"
     return mutate(fn, f'gasto {amount}')
 
 
@@ -767,6 +805,39 @@ def t_gestionar(a):
     return mutate(fn, f'{action} {kind}')
 
 
+def t_presupuesto(a):
+    def fn(doc):
+        c = must(doc['categories'], a['categoria'], 'la categoría')
+        doc.setdefault('budgets', {})
+        monto = r2(a['monto'])
+        if monto <= 0:
+            doc['budgets'].pop(c['id'], None)
+            return f"✅ Presupuesto quitado de {c['name']}"
+        doc['budgets'][c['id']] = monto
+        return f"✅ Presupuesto de {c['name']}: {money(monto)} al mes"
+    return mutate(fn, 'presupuesto')
+
+
+def t_regla_auto(a):
+    """Crea o edita una regla automática que clasifica gastos por palabras de la nota."""
+    def fn(doc):
+        doc.setdefault('autoRules', [])
+        palabras = [w.strip() for w in re.split(r'[,\n]+', a.get('palabras') or '') if w.strip()]
+        if not palabras: raise ValueError('Faltan las palabras que activan la regla (ej: uber, cabify)')
+        c = must(doc['categories'], a['categoria'], 'la categoría') if a.get('categoria') else None
+        tags = [w.lower().lstrip('#') for w in re.split(r'[,\s]+', a.get('etiquetas') or '') if w.strip('# ')]
+        rule = next((r for r in doc['autoRules'] if {norm(w) for w in r.get('words', [])} & {norm(w) for w in palabras}), None)
+        if rule is None:
+            rule = {'id': uid(), 'words': [], 'categoryId': None, 'tags': [], 'merchant': '', 'on': True}
+            doc['autoRules'].append(rule)
+        rule['words'] = sorted({*rule['words'], *palabras}, key=norm)
+        if c: rule['categoryId'] = c['id']
+        if tags: rule['tags'] = sorted({*rule.get('tags', []), *tags})
+        if a.get('comercio'): rule['merchant'] = a['comercio'].strip()
+        return f"✅ Regla automática: «{', '.join(rule['words'])}» → {next((x['name'] for x in doc['categories'] if x['id'] == rule.get('categoryId')), 'sin categoría')}" + (f" · etiquetas {' '.join('#' + x for x in rule['tags'])}" if rule.get('tags') else '')
+    return mutate(fn, 'regla automática')
+
+
 S_ = lambda d: {'type': 'string', 'description': d}
 N_ = lambda d: {'type': 'number', 'description': d}
 TOOLS = {
@@ -786,6 +857,8 @@ TOOLS = {
     'ajustar_saldo': (t_ajustar, 'Pone el saldo real de una cuenta.', {'cuenta': S_('Cuenta'), 'saldo_real': N_('Saldo que hay de verdad'), 'nota': S_('Nota')}, ['cuenta', 'saldo_real']),
     'crear_deuda': (t_crear_deuda, 'Anota una deuda o préstamo.', {'persona': S_('Quién'), 'monto': N_('Total'), 'direccion': {'type': 'string', 'enum': ['debo', 'medeben']}, 'concepto': S_('Concepto'), 'cuotas': N_('Número de cuotas'), 'frecuencia': {'type': 'string', 'enum': ['semanal', 'quincenal', 'mensual']}, 'primer_pago': S_('AAAA-MM-DD'), 'cuenta': S_('Solo si el dinero entró o salió de una cuenta'), 'fecha': S_('AAAA-MM-DD'), 'fecha_promesa': S_('AAAA-MM-DD: cuándo dijo que pagaría (o cuándo debo pagar)'), 'recordar': S_('AAAA-MM-DD: cuándo recordarle a Kevin que cobre'), 'telefono': S_('WhatsApp de la persona')}, ['persona', 'monto', 'direccion']),
     'pagar_deuda': (t_pagar_deuda, 'Registra un pago de una deuda pendiente.', {'persona': S_('Persona'), 'monto': N_('Monto'), 'cuenta': S_('Cuenta (por defecto: fondo para deudas si debo, banco si me deben)'), 'mover': {'type': 'boolean', 'description': 'false = no mover dinero'}, 'fecha': S_('AAAA-MM-DD')}, ['persona', 'monto']),
+    'fijar_presupuesto': (t_presupuesto, 'Fija cuánto puede gastar Kevin al mes en una categoría (monto 0 lo quita). El aviso aparece al registrar gastos y en resumen_finanzas.', {'categoria': S_('Categoría existente'), 'monto': N_('Tope mensual en dólares; 0 para quitarlo')}, ['categoria', 'monto']),
+    'regla_automatica': (t_regla_auto, 'Crea o amplía una regla que clasifica gastos solos: si la nota contiene alguna palabra, pone etiquetas y comercio. Sirve al registrar, dictar e importar el CSV de la app.', {'palabras': S_('Palabras separadas por coma, ej: uber, cabify'), 'categoria': S_('Categoría a aplicar (opcional)'), 'etiquetas': S_('Etiquetas separadas por espacio, ej: viaje trabajo (opcional)'), 'comercio': S_('Nombre del comercio (opcional)')}, ['palabras']),
     'gestionar': (t_gestionar, 'Crear, editar o borrar categorías, fuentes (ingresos fijos = tipo_fuente fijo), reglas, gastos fijos, cuentas/metas, proyectos, clientes y deudas. Borrar necesita confirmar=true.', {'tipo': {'type': 'string', 'enum': list(KINDS)}, 'accion': {'type': 'string', 'enum': ['crear', 'editar', 'borrar']}, 'nombre': S_('Nombre actual (o el nuevo al crear)'), 'nuevo_nombre': S_('Para renombrar'), 'monto': N_('Monto, precio o total'), 'grupo': {'type': 'string', 'enum': list(GROUPS)}, 'tipo_fuente': {'type': 'string', 'enum': ['fijo', 'variable', 'negocio', 'regalo']}, 'porcentaje': N_('Para reglas'), 'cuenta': S_('Cuenta destino'), 'categoria': S_('Categoría del gasto fijo'), 'dia': N_('Día de cobro del gasto fijo'), 'meta': N_('Meta a juntar'), 'activo': {'type': 'boolean'}, 'telefono': S_('Teléfono'), 'nota': S_('Nota o concepto'), 'fecha_promesa': S_('Deuda: AAAA-MM-DD en que dijo que pagaría ("" para quitar)'), 'recordar': S_('Deuda: AAAA-MM-DD para recordar cobrar ("" para quitar)'), 'confirmar': {'type': 'boolean'}}, ['tipo', 'accion', 'nombre']),
 }
 

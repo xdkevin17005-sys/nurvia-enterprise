@@ -5,6 +5,7 @@ import {
   S, uid, num, r2, money, todayISO, fmtDay, fmtDate, acc, accName, project, client, debt, balances, pendingCash, distPlan, confirmDist,
   activeRules, addIncome, deleteTx, clientPending, memberPaid, debtStats, colorFor, initials, sortTx, waLink, PALETTE, save, MIN_META,
   personalMetas, personalPct, priorityFor, liveRows, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE, jobsOf, INV_TYPES, invValue, numx,
+  monthlyInterest, rateOf, sendToInvestment, withdrawFromInvestment,
 } from '@/core/core.js';
 import { openSheet, closeSheet, toast, go, useData } from '@/lib/app-state.js';
 import { Ico, ACCOUNT_ICONS } from '@/lib/icons.jsx';
@@ -26,6 +27,7 @@ export function TxDetail({ id }) {
     <SheetHead>Movimiento</SheetHead>
     <div className="tx-list"><TxRow t={t} /></div>
     <p className="muted small">{fmtDay(t.date)}{t.note ? ' · ' + t.note : ''}</p>
+    {(t.merchant || t.tags?.length > 0) && <div className="row wrap" style={{ gap: 6, marginBottom: 8 }}>{t.merchant && <span className="pill">{t.merchant}</span>}{(t.tags || []).map(x => <span className="pill gold" key={x}>#{x}</span>)}</div>}
     {kids.length > 0 && <><div className="group-label">Págate primero aplicado</div><div className="tx-list">{kids.map(k => <TxRow key={k.id} t={k} />)}</div></>}
     {t.parent && <p className="faint small">Este movimiento se generó a partir de un ingreso. Si eliminas el ingreso, también se eliminará.</p>}
     <div className="sheet-foot"><button className="btn btn-danger" onClick={del}><Trash2 />Eliminar{kids.length ? ' con su reparto' : ''}</button></div>
@@ -158,7 +160,11 @@ export function AccountForm({ id }) {
   const [name, setName] = useState(a0?.name || '');
   const [icon, setIcon] = useState(a0?.icon || '🎯');
   const [goal, setGoal] = useState(a0?.goal || '');
+  const [goalDate, setGoalDate] = useState(a0?.goalDate || '');
+  const [rate, setRate] = useState(a0?.rate || '');
   const [bal, setBal] = useState(isNew ? '' : String(b[a0.id]));
+  const isMeta = isNew || a0.kind === 'meta';
+  const canInvest = !isNew && S.mods?.invest && S.investments.length > 0 && a0.kind === 'meta';
   const txs = isNew ? [] : sortTx(S.tx.filter(t => t.to === a0.id || t.from === a0.id)).slice(0, 12);
   const pend = !isNew && (a0.kind === 'cash' || a0.kind === 'main') ? r2(pendingCash(a0.id).reduce((s, t) => s + t.amount, 0)) : 0;
   const saveIt = () => {
@@ -166,6 +172,8 @@ export function AccountForm({ id }) {
     let a = acc(id);
     if (!a) { a = { id: uid(), kind: 'meta', color: PALETTE[S.accounts.length % PALETTE.length] }; S.accounts.push(a); }
     a.name = name.trim(); a.icon = icon; a.goal = num(goal);
+    if (goalDate && a.goal > 0) a.goalDate = goalDate; else delete a.goalDate;
+    if (num(rate) > 0) a.rate = num(rate); else delete a.rate;
     if (bal !== '') { const diff = r2(num(bal) - (balances()[a.id] || 0)); if (Math.abs(diff) >= 0.01) S.tx.push({ id: uid(), type: 'adjust', amount: diff, to: a.id, date: todayISO(), note: '' }); }
     save(); closeSheet(); toast('Guardado');
   };
@@ -185,7 +193,9 @@ export function AccountForm({ id }) {
         <div className="row wrap mt">
           <button className="btn btn-sm btn-primary" onClick={() => startWizard('transfer', { to: a0.id, _toTouched: true })}><ArrowLeftRight />Transferir aquí</button>
           <button className="btn btn-sm" onClick={() => startWizard('transfer', { from: a0.id })}>Retirar de aquí</button>
+          {canInvest && <button className="btn btn-sm" onClick={() => openSheet(() => <SendToInvest accId={a0.id} />)}><Ico e="📈" />Pasar a inversión</button>}
         </div>
+        {rateOf(a0) > 0 && b[a0.id] > 0 && <p className="faint small" style={{ margin: '12px 0 0' }}>Con {rateOf(a0)}% anual, este saldo gana ≈ {money(monthlyInterest(a0))} al mes.</p>}
       </div>
     )}
     <label className="field"><span>Nombre</span><input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Fondo de emergencia" /></label>
@@ -194,6 +204,11 @@ export function AccountForm({ id }) {
       <label className="field"><span>Monto objetivo (opcional)</span><input type="number" inputMode="decimal" value={goal} onChange={e => setGoal(e.target.value)} placeholder="0" /></label>
       <label className="field"><span>{isNew ? 'Saldo inicial' : 'Saldo real (para ajustar)'}</span><input type="number" inputMode="decimal" value={bal} onChange={e => setBal(e.target.value)} placeholder="0" /></label>
     </div>
+    {isMeta && <div className="field-row">
+      <label className="field"><span>Fecha objetivo (opcional)</span><input type="date" value={goalDate} onChange={e => setGoalDate(e.target.value)} disabled={!(num(goal) > 0)} /></label>
+      <label className="field"><span>Interés anual, % (vacío = el de todas las metas)</span><input type="number" inputMode="decimal" value={rate} onChange={e => setRate(e.target.value)} placeholder={S.metaRate ? String(S.metaRate) : '0'} /></label>
+    </div>}
+    {isMeta && <p className="faint small" style={{ marginTop: -4 }}>Con monto y fecha, la pestaña Plan te dice cuánto aportar cada mes. El interés solo sirve para estimar lo que gana; el banco lo suma por su cuenta.</p>}
     {txs.length > 0 && <><div className="group-label">Movimientos recientes</div><div className="tx-list">{txs.map(t => <TxRow key={t.id} t={t} />)}</div></>}
     <div className="sheet-foot">
       {!isNew && a0.kind !== 'main' && <button className="btn btn-danger" onClick={del}>Eliminar</button>}
@@ -514,12 +529,12 @@ export function SayConfirm({ r, text }) {
   const line = (k, v) => <div className="flow-line"><span className="lbl muted">{k}</span><b style={{ fontWeight: 500 }}>{v}</b></div>;
   const saveIt = () => {
     if (r.kind === 'income') addIncome({ amount: r.amount, sourceId: r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, date: todayISO(), note: r.note, rules: activeRules().map(x => x.id) });
-    else S.tx.push({ id: uid(), type: 'expense', amount: r.amount, categoryId: r.categoryId, from: r.from, date: todayISO(), note: r.note });
+    else S.tx.push({ id: uid(), type: 'expense', amount: r.amount, categoryId: r.categoryId, from: r.from, date: todayISO(), note: r.note, ...(r.tags?.length ? { tags: r.tags } : {}), ...(r.merchant ? { merchant: r.merchant } : {}) });
     save(); closeSheet(); toast('Registrado', r.kind === 'income');
   };
   const fix = () => startWizard(r.kind, r.kind === 'income'
     ? { amount: String(r.amount), sourceId: r.projectId ? '__project' : r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, _toTouched: true, note: r.note }
-    : { amount: String(r.amount), categoryId: r.categoryId, from: r.from, note: r.note });
+    : { amount: String(r.amount), categoryId: r.categoryId, from: r.from, note: r.note, tagsText: (r.tags || []).join(' ') });
   const catName = S.categories.find(c => c.id === r.categoryId)?.name || 'Sin categoría';
   return <>
     <SheetHead>Confirma el registro</SheetHead>
@@ -531,11 +546,39 @@ export function SayConfirm({ r, text }) {
         {line('Entra a', accName(r.to))}
       </> : <>
         {line('Tipo', 'Gasto')}{line('Monto', money(r.amount))}
-        {line('En', <>{catName}{r.guessed && <span className="pill gold" style={{ marginLeft: 6 }}>Revisa</span>}</>)}
+        {line('En', <>{catName}{r.guessed && <span className="pill gold" style={{ marginLeft: 6 }}>Revisa</span>}{r.ruleName === undefined ? null : r.ruleName ? <span className="pill green" style={{ marginLeft: 6 }}>Regla automática</span> : null}</>)}
+        {(r.merchant || r.tags?.length > 0) && line('Etiquetas', <>{r.merchant && <span className="pill" style={{ marginRight: 4 }}>{r.merchant}</span>}{(r.tags || []).map(x => <span className="pill gold" style={{ marginRight: 4 }} key={x}>#{x}</span>)}</>)}
         {line('Sale de', accName(r.from))}
       </>}
     </div>
     <div className="sheet-foot"><button className="btn" onClick={fix}>Corregir</button><button className="btn btn-primary" onClick={saveIt}><Check />Guardar</button></div>
+  </>;
+}
+
+/* ---------- pasar dinero de una cuenta de paso a una inversión (y devolverlo) ---------- */
+export function SendToInvest({ accId }) {
+  useData();
+  const a = acc(accId); const bal = Math.max(0, balances()[accId] || 0);
+  const [mode, setMode] = useState('in');
+  const [invId, setInvId] = useState(S.investments[0]?.id || '');
+  const [amt, setAmt] = useState(String(bal || ''));
+  const x = S.investments.find(i => i.id === invId);
+  const max = mode === 'in' ? bal : x ? invValue(x) : 0;
+  const go2 = () => {
+    const r = (mode === 'in' ? sendToInvestment : (i, ac, v) => withdrawFromInvestment(i, ac, v))(...(mode === 'in' ? [accId, invId, num(amt)] : [invId, accId, num(amt)]));
+    if (r.error) return toast(r.error);
+    closeSheet(); toast(mode === 'in' ? `${money(num(amt))} pasaron a ${x.name}` : `${money(num(amt))} volvieron a ${a.name}`, mode === 'in');
+  };
+  return <>
+    <SheetHead><Ico e="📈" />{mode === 'in' ? 'Pasar a inversión' : 'Traer de vuelta'}</SheetHead>
+    <div className="seg" style={{ display: 'flex', marginBottom: 14 }}>
+      {[['in', `De ${a.name} a la inversión`], ['out', 'De la inversión a la cuenta']].map(([k, l]) => <button key={k} style={{ flex: 1 }} className={mode === k ? 'active' : ''} onClick={() => { setMode(k); setAmt(''); }}>{mode === k && <span className="seg-bg" />}<span>{l}</span></button>)}
+    </div>
+    <p className="muted small" style={{ marginTop: -2, marginBottom: 14 }}>El dinero sigue siendo tuyo: sale de {a.name} y aparece en la inversión, así tu patrimonio no cambia. Haz primero la transferencia real en tu banco o app.</p>
+    <label className="field"><span>Inversión</span><select value={invId} onChange={e => setInvId(e.target.value)}>{S.investments.map(i => <option key={i.id} value={i.id}>{i.name} · {money(invValue(i))}</option>)}</select></label>
+    <label className="field"><span>Monto (máximo {money(max)})</span><input type="number" inputMode="decimal" value={amt} onChange={e => setAmt(e.target.value)} placeholder="0,00" /></label>
+    <div className="chips"><button className="chip" onClick={() => setAmt(String(max))}>Todo · {money(max)}</button></div>
+    <div className="sheet-foot"><button className="btn btn-primary" disabled={!(num(amt) > 0) || !x} onClick={go2}><Check />Confirmar</button></div>
   </>;
 }
 

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, Check } from 'lucide-react';
 import {
   S, uid, num, r2, money, todayISO, acc, accName, project, client, balances, memberPaid, projectStats, addIncome, activeRules,
-  SRC_TYPES, GROUPS, MIN_META, save,
+  SRC_TYPES, GROUPS, MIN_META, save, parseTagList, enrichExpense,
 } from '@/core/core.js';
 import { openSheet, closeSheet, toast } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
@@ -36,6 +36,7 @@ const Details = ({ d, bind }) => (
   <div className="field-row mt">
     <label className="field"><span>Fecha</span><input type="date" value={d.date} onChange={e => bind('date', e.target.value)} /></label>
     <label className="field"><span>Nota, opcional</span><input value={d.note || ''} onChange={e => bind('note', e.target.value)} placeholder="Ej: semana 2" /></label>
+    {d.kind === 'expense' && <label className="field" style={{ gridColumn: '1 / -1' }}><span>Etiquetas, opcional</span><input value={d.tagsText || ''} onChange={e => bind('tagsText', e.target.value)} placeholder="Ej: viaje trabajo" /></label>}
   </div>
 );
 
@@ -149,7 +150,10 @@ function Wizard({ kind, init }) {
       save(); closeSheet();
       toast(k === 'cash' ? `+${money(amount)} en efectivo, sin asignar` : k === 'external' ? `${money(amount)} registrado en ${accName(dd.to)}` : `+${money(amount)} registrado`, true);
     } else if (kind === 'expense') {
-      S.tx.push({ id: uid(), type: 'expense', amount, categoryId: dd.categoryId, from: dd.from, date: dd.date, note: dd.note, fixedId: dd.fixedId || null });
+      const tags = parseTagList(dd.tagsText);
+      const t = { id: uid(), type: 'expense', amount, categoryId: dd.categoryId, from: dd.from, date: dd.date, note: dd.note, fixedId: dd.fixedId || null, ...(tags.length ? { tags } : {}) };
+      enrichExpense(t); // las reglas automáticas completan etiquetas y comercio; la categoría que elegiste no se toca
+      S.tx.push(t);
       save(); closeSheet(); toast(`Gasto de ${money(amount)} registrado`);
     } else {
       S.tx.push({ id: uid(), type: 'transfer', amount, from: dd.from, to: dd.to, date: dd.date, note: dd.note });

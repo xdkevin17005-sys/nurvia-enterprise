@@ -91,7 +91,8 @@ export function defaults() {
 export let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('caudal-v1')) || defaults(); } catch { S = defaults(); }
 export function migrate() {
-  for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp', 'investments']) S[k] = S[k] || [];
+  for (const k of ['tx', 'clients', 'projects', 'debts', 'accounts', 'sources', 'rules', 'categories', 'fixedExp', 'investments', 'autoRules', 'recurringIgnored']) S[k] = S[k] || [];
+  if (!S.budgets) S.budgets = {}; // presupuesto mensual por categoría: { [categoryId]: monto }
   if (!S.mods) S.mods = { invest: false }; // módulos opcionales: apagados hasta que el usuario los active
   if (!S.cutDay) S.cutDay = 5; // datos antiguos: el 5 era el valor de siempre
   if (!S.carry) S.carry = {};
@@ -128,7 +129,8 @@ export function balances() {
   const add = (id, v) => { if (id in b) b[id] = r2(b[id] + v); };
   for (const t of S.tx) {
     if (t.type === 'income' || t.type === 'debt_in' || t.type === 'adjust') add(t.to, t.amount);
-    else if (t.type === 'expense' || t.type === 'debt_out') add(t.from, -t.amount);
+    else if (t.type === 'expense' || t.type === 'debt_out' || t.type === 'invest') add(t.from, -t.amount); // 'invest': sale de la cuenta hacia una inversión
+    else if (t.type === 'divest') add(t.to, t.amount); // 'divest': vuelve de una inversión a una cuenta
     else if (t.type === 'transfer') { add(t.from, -t.amount); add(t.to, t.amount); }
   }
   return b;
@@ -345,6 +347,7 @@ export function confirmDist(sel) {
 }
 export function deleteTx(id) {
   const t = S.tx.find(x => x.id === id); if (!t) return;
+  if (t.type === 'invest' || t.type === 'divest') undoInvestMove(t);
   S.tx = S.tx.filter(x => x.id !== id && x.parent !== id);
   if (t.debtId) { const d = debt(t.debtId); if (d) d.payments = d.payments.filter(p => p.txId !== id); }
 }
@@ -367,6 +370,10 @@ export function txInfo(t) {
   } else if (t.type === 'transfer') {
     ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Págate primero') : 'Movimiento entre cuentas';
     sub = `${accName(t.from)} → ${accName(t.to)}`; amt = money(t.amount);
+  } else if (t.type === 'invest' || t.type === 'divest') {
+    const h = S.investments.find(x => x.id === (t.type === 'invest' ? t.to : t.from));
+    ico = '📈'; title = t.type === 'invest' ? `A inversión · ${h?.name || 'Inversión'}` : `Retiro de inversión · ${h?.name || 'Inversión'}`;
+    sub = t.type === 'invest' ? `${accName(t.from)} → ${h?.name || 'Inversión'}` : `${h?.name || 'Inversión'} → ${accName(t.to)}`; amt = money(t.amount);
   } else if (t.type === 'adjust') {
     ico = '✏️'; title = t.note === 'Saldo inicial' ? 'Saldo inicial' : 'Ajuste de saldo'; sub = accName(t.to); amt = (t.amount >= 0 ? '+' : '') + money(t.amount); tone = t.amount >= 0 ? 'pos' : 'neg';
   } else if (t.type === 'debt_in' || t.type === 'debt_out') {
@@ -387,6 +394,8 @@ export function txDelta(t) {
   if (t.type === 'income' || t.type === 'debt_in' || t.type === 'adjust') return own(t.to) ? t.amount : 0;
   if (t.type === 'expense' || t.type === 'debt_out') return own(t.from) ? -t.amount : 0;
   if (t.type === 'transfer') return (own(t.to) ? t.amount : 0) - (own(t.from) ? t.amount : 0);
+  if (t.type === 'invest') return own(t.from) ? -t.amount : 0;
+  if (t.type === 'divest') return own(t.to) ? t.amount : 0;
   return 0;
 }
 /** saldo total día a día entre dos fechas ISO (incluidas) */
@@ -448,8 +457,10 @@ export function parseSay(text) {
     const to = accWord || (projectId ? project(projectId).accountId : 'principal');
     return { kind: 'income', amount, clientId: projectId ? c.id : null, projectId, sourceId: sItem ? sItem.id : (projectId ? null : S.sources.find(s => s.type === 'variable')?.id), to, note: text.trim() };
   }
+  const ar = matchAutoRule(text); // una regla automática tuya gana sobre la categoría adivinada
   const ct = S.categories.find(c => has(c.name) || norm(c.name).split(/\s+/).some(w => w.length > 3 && t.includes(w)));
-  return { kind: 'expense', amount, categoryId: ct?.id || S.categories.find(c => c.group === 'innecesario')?.id, guessed: !ct, from: accWord || 'principal', note: text.trim() };
+  const arCat = ar && cat(ar.categoryId);
+  return { kind: 'expense', amount, categoryId: arCat?.id || ct?.id || S.categories.find(c => c.group === 'innecesario')?.id, guessed: !arCat && !ct, ruleName: ar ? (ar.merchant || ar.words?.[0] || 'regla') : '', tags: [...new Set([...(ar?.tags || []), ...extractTags(text)])], merchant: ar?.merchant || '', from: accWord || 'principal', note: text.trim() };
 }
 
 export function waLink(phone, text) {
@@ -504,4 +515,259 @@ export function netWorth() {
   const pasivos = r2(open('debo').reduce((x, st) => x + st.left, 0));
   const activos = r2(liquid + saved + invest);
   return { liquid, saved, invest, activos, cobrar, pasivos, neto: r2(activos + cobrar - pasivos) };
+}
+
+/* ================= reglas automáticas, etiquetas y comercios ================= */
+export const extractTags = text => [...new Set((String(text || '').match(/#[\p{L}\d_-]+/gu) || []).map(s => s.slice(1).toLowerCase()))];
+export const parseTagList = txt => [...new Set(String(txt || '').split(/[,\s]+/).map(s => s.replace(/^#/, '').trim().toLowerCase()).filter(Boolean))];
+export const splitWords = txt => [...new Set(String(txt || '').split(/[,\n]+/).map(s => s.trim()).filter(Boolean))];
+/** primera regla automática (activa) cuyas palabras aparecen en el texto */
+export function matchAutoRule(text) {
+  const n = norm(text); if (!n) return null;
+  return S.autoRules.find(r => r.on !== false && (r.words || []).some(w => { const k = norm(w).trim(); return k.length > 1 && n.includes(k); })) || null;
+}
+/** completa un gasto con su regla: la categoría solo si falta (o con force), etiquetas y comercio si faltan */
+export function enrichExpense(t, { force = false } = {}) {
+  const r = matchAutoRule([t.note, t.merchant].filter(Boolean).join(' '));
+  const tags = new Set([...(t.tags || []), ...extractTags(t.note)]);
+  if (r) {
+    if ((force || !t.categoryId) && cat(r.categoryId)) t.categoryId = r.categoryId;
+    (r.tags || []).forEach(x => tags.add(x));
+    if (!t.merchant && r.merchant) t.merchant = r.merchant;
+  }
+  if (tags.size) t.tags = [...tags];
+  return r;
+}
+export const allTags = () => [...new Set(S.tx.flatMap(t => t.tags || []))].sort();
+/** aplica las reglas a gastos ya registrados (solo rellena lo que falta). Devuelve cuántos cambió. */
+export function reapplyAutoRules() {
+  let n = 0;
+  for (const t of S.tx) if (t.type === 'expense' && t.note) { const before = JSON.stringify([t.categoryId, t.tags, t.merchant]); if (enrichExpense(t)) { if (before !== JSON.stringify([t.categoryId, t.tags, t.merchant])) n++; } }
+  if (n) save();
+  return n;
+}
+
+/* ================= presupuesto por categoría ================= */
+export const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 864e5);
+export function periodElapsed(ym) {
+  const a = periodStart(ym), b = periodEnd(ym), t = todayISO();
+  const days = daysBetween(a, b) + 1;
+  return { days, el: t < a ? 0 : t > b ? days : daysBetween(a, t) + 1 };
+}
+export function setBudget(catId, amount) { const v = r2(amount); if (v > 0) S.budgets[catId] = v; else delete S.budgets[catId]; save(); }
+export function budgetRows(ym = S.month) {
+  const spent = {};
+  for (const t of S.tx) if (t.type === 'expense' && ymOf(t.date) === ym) { const k = t.categoryId || '?'; spent[k] = r2((spent[k] || 0) + t.amount); }
+  const { days, el } = periodElapsed(ym);
+  const rows = Object.entries(S.budgets).filter(([id, v]) => cat(id) && v > 0).map(([id, limit]) => {
+    const sp = spent[id] || 0; const expected = r2(limit * el / days);
+    return { c: cat(id), limit, spent: sp, left: r2(limit - sp), pct: sp / limit * 100, over: sp > limit + 0.004, fast: el > 0 && el < days && sp > expected * 1.2 && sp <= limit, expected };
+  }).sort((a, b) => b.pct - a.pct);
+  const sum = k => r2(rows.reduce((a, r) => a + r[k], 0));
+  const unbudgeted = r2(Object.entries(spent).filter(([id]) => !(S.budgets[id] > 0)).reduce((a, [, v]) => a + v, 0));
+  return { rows, totalLimit: sum('limit'), totalSpent: sum('spent'), unbudgeted, days, el };
+}
+/** promedio de gasto por categoría en los últimos periodos cerrados, redondeado hacia arriba al dólar */
+export function suggestBudgets(n = 3) {
+  const cur = ymOf(todayISO()); const per = {}; let used = 0;
+  for (let k = 1; k <= n; k++) { const ym = shiftMonth(cur, -k); const txs = S.tx.filter(t => t.type === 'expense' && ymOf(t.date) === ym); if (!txs.length) continue; used++; for (const t of txs) if (t.categoryId) per[t.categoryId] = (per[t.categoryId] || 0) + t.amount; }
+  if (!used) return {};
+  return Object.fromEntries(Object.entries(per).filter(([id]) => cat(id)).map(([id, v]) => [id, Math.max(1, Math.ceil(v / used))]));
+}
+
+/* ================= pagos recurrentes: detectar y avisar ================= */
+const median = a => { const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const FREQS = [['semanal', 6, 8], ['quincenal', 13, 17], ['mensual', 26, 35]];
+/** busca gastos que se repiten (3 o más veces, con un ritmo regular) y que aún no son un gasto fijo */
+export function detectRecurring() {
+  const today = todayISO(); const fixedNames = S.fixedExp.map(f => norm(f.name));
+  const groups = {};
+  for (const t of S.tx) {
+    if (t.type !== 'expense') continue;
+    const label = String(t.merchant || t.note || '').trim(); if (!label) continue;
+    const key = norm(label).replace(/\d+/g, '').replace(/\s+/g, ' ').trim(); if (key.length < 3) continue;
+    (groups[key] = groups[key] || { label, items: [] }).items.push(t);
+  }
+  const out = [];
+  for (const [key, g] of Object.entries(groups)) {
+    if (S.recurringIgnored.includes(key) || g.items.length < 3 || g.items.some(t => t.fixedId)) continue;
+    if (fixedNames.some(n => n && (n.includes(key) || key.includes(n)))) continue;
+    const items = [...g.items].sort((a, b) => a.date.localeCompare(b.date));
+    const gaps = []; for (let i = 1; i < items.length; i++) { const d = daysBetween(items[i - 1].date, items[i].date); if (d > 0) gaps.push(d); }
+    if (gaps.length < 2) continue;
+    const gm = median(gaps); const f = FREQS.find(([, lo, hi]) => gm >= lo && gm <= hi); if (!f) continue;
+    if (gaps.filter(d => d >= f[1] - 2 && d <= f[2] + 2).length / gaps.length < 0.7) continue;
+    const amts = items.map(t => t.amount); const mAmt = median(amts);
+    if (amts.filter(a => Math.abs(a - mAmt) <= Math.max(0.5, mAmt * 0.2)).length / amts.length < 0.6) continue;
+    const lastTx = items[items.length - 1];
+    if (daysBetween(lastTx.date, today) > gm * 3) continue; // ya dejó de repetirse
+    const prev = median(amts.slice(0, -1)); const change = Math.abs(lastTx.amount - prev) >= 0.25 && Math.abs(lastTx.amount - prev) / prev > 0.05 ? { from: r2(prev), to: r2(lastTx.amount) } : null;
+    let next = isoAdd(lastTx.date, f[0], 1); while (next < today) next = isoAdd(next, f[0], 1);
+    const cats = {}; items.forEach(t => { if (t.categoryId) cats[t.categoryId] = (cats[t.categoryId] || 0) + 1; });
+    const categoryId = Object.entries(cats).sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    out.push({ key, name: g.label.charAt(0).toUpperCase() + g.label.slice(1), amount: r2(lastTx.amount), freq: f[0], day: parseDate(lastTx.date).getDate(), categoryId, count: items.length, last: lastTx.date, next, change });
+  }
+  return out.sort((a, b) => a.next.localeCompare(b.next));
+}
+export function addRecurringAsFixed(s) {
+  S.fixedExp.push({ id: uid(), name: s.name, amount: s.amount, categoryId: s.categoryId || 'c-servicios', day: s.day });
+  save();
+}
+export function ignoreRecurring(key) { if (!S.recurringIgnored.includes(key)) S.recurringIgnored.push(key); save(); }
+/** lo que viene: gastos fijos, cuotas de deudas, cobros y recurrentes detectados dentro de los próximos días */
+export function upcomingItems(days = 30) {
+  const today = todayISO(), end = addDays(today, days), out = [];
+  const paid = new Set(fixedStatus(ymOf(today)).filter(x => x.paid).map(x => x.f.id));
+  const td = parseDate(today); const dim = (y, m) => new Date(y, m, 0).getDate();
+  const mk = (y, m, d) => `${y}-${String(m).padStart(2, '0')}-${String(Math.min(d, dim(y, m))).padStart(2, '0')}`;
+  for (const f of S.fixedExp) {
+    let y = td.getFullYear(), m = td.getMonth() + 1;
+    if (paid.has(f.id)) { m++; if (m > 12) { m = 1; y++; } }
+    const date = mk(y, m, f.day);
+    if (date <= end) out.push({ id: 'f' + f.id, date, title: f.name, amount: f.amount, kind: 'gasto', ico: cat(f.categoryId)?.icon || '📅', overdue: date < today });
+  }
+  for (const d of S.debts) {
+    const st = debtStats(d); if (st.done || !st.next || st.next > end) continue;
+    const amount = st.cuota ? Math.min(st.cuota, st.left) : st.left;
+    out.push({ id: 'd' + d.id, date: st.next, title: d.person + (d.concept ? ' · ' + d.concept : ''), amount, kind: d.dir === 'debo' ? 'deuda' : 'cobro', ico: d.dir === 'debo' ? '⬆️' : '🤝', overdue: st.overdue });
+  }
+  for (const s of detectRecurring()) if (s.next <= end) out.push({ id: 'r' + s.key, date: s.next, title: s.name, amount: s.amount, kind: 'recurrente', ico: cat(s.categoryId)?.icon || '📅', overdue: false });
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* ================= metas con fecha y aportes ================= */
+export function goalPlan(a) {
+  if (!(a.goal > 0)) return null;
+  const bal = balances()[a.id] || 0; const left = r2(Math.max(0, a.goal - bal)); const today = todayISO();
+  const since = addDays(today, -90);
+  const flow = S.tx.filter(t => t.type === 'transfer' && t.date >= since && t.date <= today).reduce((s, t) => s + (t.to === a.id ? t.amount : 0) - (t.from === a.id ? t.amount : 0), 0);
+  const pace = r2(Math.max(0, flow) / 3); // aporte mensual de los últimos 3 meses
+  const pledges = sortTx(S.tx.filter(t => t.type === 'transfer' && t.to === a.id)).slice(0, 5);
+  const out = { bal, left, done: left <= 0.004, pace, needed: null, late: false, eta: null, onTrack: null, pledges };
+  if (out.done) return out;
+  if (a.goalDate) {
+    const dd = daysBetween(today, a.goalDate);
+    out.late = dd < 0; out.needed = out.late ? left : r2(left / Math.max(1, Math.ceil(dd / 30.4)));
+    out.onTrack = !out.late && pace >= out.needed - 0.5;
+  }
+  if (pace > 0) out.eta = isoAdd(today, 'mensual', Math.ceil(left / pace));
+  return out;
+}
+/** intereses estimados por mes de una cuenta con tasa anual (por ejemplo, el 5,5 % del banco) */
+// interés anual que gana una cuenta: el propio si lo tiene; si no, el general de las metas (S.metaRate)
+export const rateOf = a => (Number(a.rate) > 0 ? Number(a.rate) : a.kind === 'meta' ? Number(S.metaRate) || 0 : 0);
+export const monthlyInterest = a => r2(Math.max(0, balances()[a.id] || 0) * rateOf(a) / 100 / 12);
+
+/* ================= patrimonio mes a mes ================= */
+export function netWorthTrend(n = 6) {
+  const today = todayISO(), last = ymOf(today);
+  const delta = t => txDelta(t) + (t.type === 'invest' ? t.amount : t.type === 'divest' ? -t.amount : 0); // lo invertido sigue siendo tuyo
+  const first = S.tx.reduce((m, t) => { const y = ymOf(t.date); return !m || y < m ? y : m; }, '') || last;
+  // lo que ya había invertido antes de usar NURVIA no tiene historial: se toma como constante
+  const base = r2(investTotal() - S.tx.reduce((a, t) => a + (t.type === 'invest' ? t.amount : t.type === 'divest' ? -t.amount : 0), 0));
+  const out = [];
+  for (let k = n - 1; k >= 0; k--) {
+    const ym = shiftMonth(last, -k); if (ym < first) continue;
+    const end = periodEnd(ym) < today ? periodEnd(ym) : today;
+    out.push({ ym, date: end, v: r2(base + S.tx.filter(t => t.date <= end).reduce((a, t) => a + delta(t), 0)) });
+  }
+  if (out.length) out[out.length - 1].v = r2(totalOwn() + investTotal());
+  return out;
+}
+
+/* ================= inversión: dinero que pasa de una cuenta de paso a una inversión ================= */
+const r8 = n => Math.round(n * 1e8) / 1e8;
+export function sendToInvestment(accId, invId, amount, date = todayISO()) {
+  const x = S.investments.find(i => i.id === invId), a = acc(accId); amount = r2(amount);
+  if (!x || !a) return { error: 'Falta la cuenta o la inversión' };
+  if (amount <= 0) return { error: 'Pon un monto' };
+  const have = balances()[accId] || 0;
+  if (amount > have + 0.004) return { error: `En ${a.name} solo hay ${money(have)}` };
+  const px = (Number(x.price) || 0) * (Number(x.fx) || 1);
+  const units = r8(px > 0 ? amount / px : amount);
+  S.tx.push({ id: uid(), type: 'invest', amount, from: accId, to: invId, date, units, note: '' });
+  x.units = r8((Number(x.units) || 0) + units); x.cost = r2((Number(x.cost) || 0) + amount); x.updated = date;
+  save(); return { ok: true };
+}
+export function withdrawFromInvestment(invId, accId, amount, date = todayISO()) {
+  const x = S.investments.find(i => i.id === invId), a = acc(accId); amount = r2(amount);
+  if (!x || !a) return { error: 'Falta la cuenta o la inversión' };
+  const value = invValue(x);
+  if (amount <= 0) return { error: 'Pon un monto' };
+  if (amount > value + 0.004) return { error: `En ${x.name} solo hay ${money(value)}` };
+  const frac = value > 0 ? amount / value : 0; const units = r8((Number(x.units) || 0) * frac); const costOut = r2((Number(x.cost) || 0) * frac);
+  S.tx.push({ id: uid(), type: 'divest', amount, from: invId, to: accId, date, units, costOut, note: '' });
+  x.units = r8((Number(x.units) || 0) - units); x.cost = r2((Number(x.cost) || 0) - costOut); x.updated = date;
+  save(); return { ok: true };
+}
+function undoInvestMove(t) {
+  const x = S.investments.find(i => i.id === (t.type === 'invest' ? t.to : t.from)); if (!x) return;
+  if (t.type === 'invest') { x.units = r8((Number(x.units) || 0) - (t.units || 0)); x.cost = r2((Number(x.cost) || 0) - t.amount); }
+  else { x.units = r8((Number(x.units) || 0) + (t.units || 0)); x.cost = r2((Number(x.cost) || 0) + (t.costOut || 0)); }
+}
+
+/* ================= CSV: exportar e importar movimientos ================= */
+export function txToCSV() {
+  const q = v => { const s = String(v ?? ''); return /[",;\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const holding = id => S.investments.find(i => i.id === id)?.name;
+  const head = ['fecha', 'tipo', 'monto', 'desde', 'hacia', 'categoria', 'fuente', 'cliente', 'proyecto', 'etiquetas', 'comercio', 'nota'];
+  const rows = [...S.tx].sort((a, b) => a.date.localeCompare(b.date)).map(t => [t.date, t.type, t.amount, t.from ? (accName(t.from) !== '—' ? accName(t.from) : holding(t.from) || '') : '', t.to ? (accName(t.to) !== '—' ? accName(t.to) : holding(t.to) || '') : '', cat(t.categoryId)?.name || '', src(t.sourceId)?.name || '', client(t.clientId)?.name || '', project(t.projectId)?.name || '', (t.tags || []).join(' '), t.merchant || '', t.note || '']);
+  return '\uFEFF' + [head, ...rows].map(r => r.map(q).join(',')).join('\r\n');
+}
+export function parseCSV(text) {
+  text = String(text || '').replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0] || '';
+  const delim = [';', '\t', ','].map(d => [d, first.split(d).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some(x => x.trim() !== '')) rows.push(row); row = []; }
+    else cur += c;
+  }
+  row.push(cur); if (row.some(x => x.trim() !== '')) rows.push(row);
+  return rows;
+}
+const isoOf = (y, m, d) => { y = +y; m = +m; d = +d; if (m < 1 || m > 12 || d < 1 || d > 31) return null; return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; };
+export function parseDateLoose(s) {
+  s = String(s || '').trim(); let m;
+  if ((m = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/))) return isoOf(m[1], m[2], m[3]);
+  if ((m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/))) { let [, d, mo, y] = m; if (y.length === 2) y = '20' + y; if (+mo > 12 && +d <= 12) [d, mo] = [mo, d]; return isoOf(y, mo, d); }
+  return null;
+}
+export function parseMoney(s) {
+  let t = String(s ?? '').trim(); if (!t) return NaN;
+  const neg = /^\(.*\)$/.test(t) || /^-/.test(t) || /-$/.test(t);
+  t = t.replace(/[^0-9.,]/g, ''); const lc = t.lastIndexOf(','), ld = t.lastIndexOf('.');
+  if (lc > -1 && ld > -1) t = lc > ld ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (lc > -1) t = /,\d{1,2}$/.test(t) ? t.replace(',', '.') : t.replace(/,/g, '');
+  const v = parseFloat(t); return isNaN(v) ? NaN : (neg ? -v : v);
+}
+/** convierte filas de un CSV de tu banco en movimientos. map = { date, amount, desc, type? } (índices de columna). Sin type: negativo = gasto. */
+export function importCSVRows(rows, { map, accId, flip = false, dryRun = false }) {
+  const seen = new Set(S.tx.map(t => `${t.date}|${Math.abs(t.amount)}|${norm(t.note || '')}`));
+  const res = { added: 0, skipped: 0, bad: 0, income: 0, expense: 0, auto: 0, loose: 0 };
+  let fallback = null;
+  const fallbackCat = () => { if (fallback) return fallback; fallback = S.categories.find(c => c.name === 'Sin clasificar'); if (!fallback && !dryRun) { fallback = { id: uid(), name: 'Sin clasificar', group: 'necesario', icon: '🏷️' }; S.categories.push(fallback); } return fallback || { id: null }; };
+  const varSrc = S.sources.find(s => s.type === 'variable')?.id || null;
+  for (const r of rows) {
+    const date = parseDateLoose(r[map.date]); let v = parseMoney(r[map.amount]); const desc = String(r[map.desc] ?? '').trim();
+    if (!date || isNaN(v) || v === 0) { res.bad++; continue; }
+    let isIncome;
+    if (map.type !== undefined && map.type !== null && map.type >= 0) isIncome = /ingres|abono|cr[eé]dit|deposit|income|entrada|credit/i.test(String(r[map.type] || ''));
+    else isIncome = flip ? v < 0 : v > 0;
+    const amount = r2(Math.abs(v)); const key = `${date}|${amount}|${norm(desc)}`;
+    if (seen.has(key)) { res.skipped++; continue; }
+    seen.add(key);
+    if (isIncome) { res.income++; res.added++; if (!dryRun) addIncome({ amount, sourceId: varSrc, to: accId, date, note: desc, rules: false }); continue; }
+    const t = { id: uid(), type: 'expense', amount, categoryId: null, from: accId, date, note: desc };
+    const ar = dryRun ? matchAutoRule(desc) : enrichExpense(t);
+    if (ar && cat(ar.categoryId)) res.auto++; else { res.loose++; if (!dryRun) t.categoryId = fallbackCat().id; }
+    res.expense++; res.added++;
+    if (!dryRun) S.tx.push(t);
+  }
+  if (!dryRun && res.added) save();
+  return res;
 }

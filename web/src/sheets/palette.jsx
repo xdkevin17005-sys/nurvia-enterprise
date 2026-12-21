@@ -14,6 +14,7 @@ export const NAV = [
   { v: 'cuentas', ico: '🏦', name: 'Cuentas' },
   { v: 'clientes', ico: '👥', name: 'Clientes', also: 'proyecto' },
   { v: 'deudas', ico: '🤝', name: 'Deudas' },
+  { v: 'plan', ico: '🎯', name: 'Plan' },
   { v: 'informes', ico: '📊', name: 'Informes' },
   { v: 'movimientos', ico: '🧾', name: 'Historial' },
   { v: 'ajustes', ico: '⚙️', name: 'Ajustes' },
@@ -53,7 +54,7 @@ export function searchGroups(q, { commands = true } = {}) {
     groups.push(['Proyectos', S.projects.filter(p => hit(p.name)).slice(0, 5).map(p => ({ id: 'p' + p.id, ico: '📁', t: p.name, sub: `${p.members.length} clientes · falta ${money(projectStats(p).pending)}`, run: () => go('proyecto', p.id) }))]);
     groups.push(['Cuentas', S.accounts.filter(a => hit(a.name)).slice(0, 4).map(a => ({ id: 'a' + a.id, ico: a.icon, t: a.name, sub: money(b[a.id]), run: () => openSheet(() => <AccountForm id={a.id} />) }))]);
     groups.push(['Deudas y trabajos', S.debts.filter(d => hit(d.person + ' ' + d.concept + ' ' + (d.category || ''))).slice(0, 4).map(d => ({ id: 'd' + d.id, ico: d.job ? '🧩' : '🤝', t: d.person, sub: `${d.dir === 'debo' ? 'Le debes' : 'Te debe'} ${money(debtStats(d).left)}${d.concept ? ' · ' + d.concept : ''}`, run: () => openSheet(() => <DebtDetail id={d.id} />) }))]);
-    const txt = t => [t.note, cat(t.categoryId)?.name, src(t.sourceId)?.name, client(t.clientId)?.name, project(t.projectId)?.name, String(t.amount)].join(' ');
+    const txt = t => [t.note, t.merchant, (t.tags || []).join(' '), cat(t.categoryId)?.name, src(t.sourceId)?.name, client(t.clientId)?.name, project(t.projectId)?.name, String(t.amount)].join(' ');
     groups.push(['Movimientos', sortTx(S.tx.filter(t => hit(txt(t)))).slice(0, 6).map(t => ({ id: 't' + t.id, ico: t.type === 'income' ? '💸' : t.type === 'expense' ? '🛒' : '⇄', t: `${cat(t.categoryId)?.name || src(t.sourceId)?.name || client(t.clientId)?.name || t.note || 'Movimiento'} · ${money(t.amount)}`, sub: fmtDay(t.date), run: () => openSheet(() => <TxDetail id={t.id} />) }))]);
   }
   return groups.filter(([, items]) => items.length);

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Trash2, ChevronUp, RefreshCw, Download, Upload } from 'lucide-react';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/animate-ui/components/radix/accordion';
-import { S, GROUPS, SRC_TYPES, uid, num, save, todayISO, ymOf, defaults, replaceState } from '@/core/core.js';
+import { S, GROUPS, SRC_TYPES, uid, num, save, todayISO, ymOf, defaults, replaceState, splitWords, parseTagList, reapplyAutoRules, txToCSV } from '@/core/core.js';
 import { SY, syncState, syncNow, connectSync, disconnectSync } from '@/core/sync.js';
-import { useData, toast } from '@/lib/app-state.js';
+import { useData, toast, openSheet } from '@/lib/app-state.js';
+import { CsvImport } from '@/sheets/csv.jsx';
 import { Ico } from '@/lib/icons.jsx';
 import { BlurFade } from '@/components/kit.jsx';
 
@@ -67,6 +68,18 @@ export default function Ajustes() {
     } catch { toast('Ese archivo no es una copia válida'); }
     e.target.value = '';
   };
+  const csvRef = useRef(null);
+  const exportCSV = () => {
+    const blob = new Blob([txToCSV()], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `nurvia-movimientos-${todayISO()}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    toast('CSV descargado');
+  };
+  const pickCSV = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    const text = await f.text(); e.target.value = '';
+    if (!text.trim()) return toast('El archivo está vacío');
+    openSheet(() => <CsvImport file={text} name={f.name} />);
+  };
   const reset = () => { if (confirm('¿Eliminar todos los datos de este dispositivo? Te recomendamos hacer una copia antes.') && confirm('¿Confirmas? Esta acción no se puede deshacer.')) { const d = defaults(); d.month = ymOf(todayISO()); replaceState(d); save(); toast('Datos borrados'); } };
 
   const fixedOn = S.rules.filter(r => r.on && r.pct > 0);
@@ -116,6 +129,30 @@ export default function Ajustes() {
           <button className="btn btn-sm" onClick={() => { S.categories.push({ id: uid(), name: 'Nueva', group: 'necesario', icon: '🏷️' }); save(); }}><Plus />Categoría</button>
         </Section>
 
+        <Section id="auto" ico="✨" title="Reglas automáticas" summary={S.autoRules.length ? (n => `${n} ${n === 1 ? 'regla activa' : 'reglas activas'}`)(S.autoRules.filter(r => r.on !== false).length) : 'Clasifican tus gastos solas'}>
+          <p className="muted small" style={{ marginTop: 0 }}>Si la nota de un gasto contiene alguna de estas palabras, se le pone la categoría, las etiquetas y el comercio. Funciona al dictar, al registrar y al importar un CSV. Gana la primera regla de la lista.</p>
+          {S.autoRules.map(r => (
+            <div className="auto-rule" key={r.id}>
+              <label className="field"><span>Si dice… (separa con comas)</span><F value={(r.words || []).join(', ')} onCommit={v => { r.words = splitWords(v); save(); }} placeholder="uber, taxi, cabify" /></label>
+              <div className="field-row">
+                <label className="field"><span>Categoría</span><select value={r.categoryId || ''} onChange={e => { r.categoryId = e.target.value || null; save(); }}><option value="">Sin cambiar</option>{S.categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+                <label className="field"><span>Etiquetas</span><F value={(r.tags || []).join(' ')} onCommit={v => { r.tags = parseTagList(v); save(); }} placeholder="trabajo viaje" /></label>
+              </div>
+              <div className="field-row">
+                <label className="field"><span>Comercio</span><F value={r.merchant || ''} onCommit={v => { r.merchant = v.trim(); save(); }} placeholder="Ej: Uber" /></label>
+                <div className="auto-rule-foot">
+                  <label className="switch-row compact"><span><b>Activa</b></span><input type="checkbox" role="switch" checked={r.on !== false} onChange={e => { r.on = e.target.checked; save(); }} /></label>
+                  <ConfirmDel what="esta regla" onYes={() => del('autoRules', r.id)} />
+                </div>
+              </div>
+            </div>
+          ))}
+          <div className="row wrap">
+            <button className="btn btn-sm" onClick={() => { S.autoRules.push({ id: uid(), words: [], categoryId: null, tags: [], merchant: '', on: true }); save(); }}><Plus />Regla</button>
+            {S.autoRules.length > 0 && <button className="btn btn-sm" onClick={() => { const n = reapplyAutoRules(); toast(n ? `${n} gastos actualizados` : 'No había nada que cambiar'); }}>Aplicar a gastos ya registrados</button>}
+          </div>
+        </Section>
+
         <Section id="fijos" ico="📅" title="Gastos fijos" summary={S.fixedExp.length ? S.fixedExp.map(f => `${f.name} ${f.amount ? '$' + f.amount : ''}`).join(' · ') : 'Ninguno'}>
           <p className="muted small" style={{ marginTop: 0 }}>Aparecen cada mes en Inicio para registrar su pago rápidamente. Columnas: nombre, monto y día del mes.</p>
           {S.fixedExp.map(f => (
@@ -141,6 +178,12 @@ export default function Ajustes() {
           <p className="muted small" style={{ marginTop: 0 }}>{S.cutDay === 1 ? <>Tu mes va del 1 al último día del mes, como el calendario. Si te pagan otro día (por ejemplo el 15), pon ese número aquí.</> : <>El mes empieza el día <b>{S.cutDay}</b>: por ejemplo, del {S.cutDay} de diciembre al {S.cutDay - 1} de enero cuenta como diciembre.</>} Ese día Inicio comienza desde cero y el mes anterior queda disponible en Informes.</p>
           <label className="field" style={{ maxWidth: 140 }}><span>Día de inicio</span>
             <F value={S.cutDay} type="number" min="1" max="28" onCommit={v => { S.cutDay = Math.min(28, Math.max(1, parseInt(v) || 1)); S.month = ymOf(todayISO()); save(); }} /></label>
+        </Section>
+
+        <Section id="interes" ico="📈" title="Interés de tus metas" summary={S.metaRate > 0 ? `${S.metaRate}% anual en todas las metas` : 'Sin interés configurado'}>
+          <p className="muted small" style={{ marginTop: 0 }}>Si tu banco paga lo mismo en todas las metas, ponlo aquí una sola vez. Sirve para estimar cuánto ganan al mes; el banco lo suma por su cuenta. Una meta puede tener su propio interés en su ficha.</p>
+          <label className="field" style={{ maxWidth: 180 }}><span>Interés anual, %</span>
+            <F value={S.metaRate || ''} type="number" min="0" max="100" step="0.1" onCommit={v => { S.metaRate = Math.max(0, Number(v) || 0); save(); }} /></label>
         </Section>
 
         <Section id="sync" ico="☁️" title="Sincronización" summary={SY ? `${syncState === 'err' ? 'Con error' : 'Activa'} · ${SY.repo}` : 'Apagada'}>
@@ -170,6 +213,13 @@ export default function Ajustes() {
             <button className="btn btn-sm" onClick={() => fileRef.current?.click()}><Upload />Importar copia</button>
             <button className="btn btn-sm btn-danger" onClick={reset}>Borrar todo</button>
             <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importData} />
+          </div>
+          <div className="group-label">Hoja de cálculo (CSV)</div>
+          <p className="muted small" style={{ marginTop: 0 }}>Descarga todos tus movimientos para abrirlos en Excel, o importa el archivo que te da tu banco: reconoce las columnas, omite los repetidos y clasifica con tus reglas.</p>
+          <div className="row wrap">
+            <button className="btn btn-sm" onClick={exportCSV}><Download />Exportar movimientos</button>
+            <button className="btn btn-sm" onClick={() => csvRef.current?.click()}><Upload />Importar del banco</button>
+            <input ref={csvRef} type="file" accept=".csv,text/csv,text/plain" hidden onChange={pickCSV} />
           </div>
         </Section>
       </Accordion></BlurFade>

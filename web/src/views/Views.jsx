@@ -4,6 +4,7 @@ import {
   S, r2, money, balances, totalOwn, KIND_NAMES, GENERIC_REMINDER, projectStats, clientPending, debtStats, colorFor, initials, fmtDate, periodReport,
   ymOf, todayISO, monthLabel, periodRange, sortTx, fmtDay, accName, project, memberRows, waLink, norm, save, uid, num,
   acc, shiftMonth, periodStart, periodEnd, balanceSeries, periodTotals, expenseByCat, jobsOf, INV_TYPES, invValue, invGain, investTotal, netWorth,
+  netWorthTrend, allTags,
 } from '@/core/core.js';
 import { Term } from '@/components/Term.jsx';
 import { motion } from 'motion/react';
@@ -336,6 +337,11 @@ export function Informes() {
           <div className="flow-line total"><span className="lbl"><Term>Patrimonio neto</Term></span><span className={'num ' + (w.neto < 0 ? 'neg' : 'pos')}>{money(w.neto)}</span></div>
           <p className="faint small" style={{ margin: '10px 0 0' }}>Razón de endeudamiento: {w.activos > 0 ? Math.round(w.pasivos / w.activos * 100) : 0}% de tus activos.</p>
         </div></BlurFade>; })()}
+      {(() => { const tr = netWorthTrend(6); if (tr.length < 2) return null;
+        return <BlurFade><div className="card" style={{ marginBottom: 14 }}>
+          <h2>Tu patrimonio mes a mes <span className="end faint small">cuentas, metas e inversiones</span></h2>
+          <AreaChart data={tr} color="#30d158" height={170} fmtLabel={d => monthLabel(ymOf(d)).split(' ')[0].slice(0, 3)} />
+        </div></BlurFade>; })()}
       {periods.length > 0 && (
         <BlurFade><div className="card" style={{ marginBottom: 14 }}>
           <h2>Últimos 6 meses <span className="end faint small">Ingresos frente a egresos</span></h2>
@@ -384,13 +390,15 @@ export function Movimientos() {
   const { txFilter: f0 } = useUI();
   const f = ['todo', 'ingresos', 'gastos', 'mover'].includes(f0) ? f0 : 'todo';
   const [range, setRange] = useState('mes');
+  const [tag, setTag] = useState('');
+  const tags = allTags();
   const today = todayISO();
   const from = range === 'mes' ? periodStart(S.month) : periodStart(shiftMonth(ymOf(today), range === '3m' ? -2 : -5));
   const to = range === 'mes' ? (periodEnd(S.month) < today ? periodEnd(S.month) : today) : today;
   const series = balanceSeries(from, to < from ? from : to);
   const hist = periodTotals(6);
   const short = ym => monthLabel(ym).split(' ')[0].slice(0, 3);
-  const match = t => f === 'todo' || (f === 'ingresos' && t.type === 'income') || (f === 'gastos' && t.type === 'expense') || (f === 'mover' && (t.type === 'transfer' || t.type === 'adjust'));
+  const match = t => (!tag || (t.tags || []).includes(tag)) && (f === 'todo' || (f === 'ingresos' && t.type === 'income') || (f === 'gastos' && t.type === 'expense') || (f === 'mover' && (t.type === 'transfer' || t.type === 'adjust' || t.type === 'invest' || t.type === 'divest')));
   const monthTx = S.tx.filter(t => ymOf(t.date) === S.month);
   const list = sortTx(monthTx.filter(match));
   const inc = r2(monthTx.filter(t => t.type === 'income' && acc(t.to)?.kind !== 'external').reduce((a, t) => a + t.amount, 0));
@@ -414,6 +422,10 @@ export function Movimientos() {
         <div className="row between wrap" style={{ marginBottom: 10 }}>
           <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Transferencias']]} />
         </div>
+        {tags.length > 0 && <div className="chips" style={{ marginBottom: 10 }}>
+          <button className={'chip ' + (!tag ? 'sel' : '')} onClick={() => setTag('')}>Todas las etiquetas</button>
+          {tags.map(x => <button key={x} className={'chip ' + (tag === x ? 'sel' : '')} onClick={() => setTag(tag === x ? '' : x)}>#{x}</button>)}
+        </div>}
         <div className="mv-totals"><span>Ingresos <b className="num pos">{money(inc)}</b></span><span>Egresos <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>
         <div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos de este tipo en este mes.</Empty>}</div>
       </div></BlurFade>
