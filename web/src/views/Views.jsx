@@ -4,7 +4,7 @@ import {
   S, r2, money, balances, totalOwn, KIND_NAMES, GENERIC_REMINDER, projectStats, clientPending, debtStats, colorFor, initials, fmtDate, periodReport,
   ymOf, todayISO, monthLabel, periodRange, sortTx, fmtDay, accName, project, memberRows, waLink, norm, save, uid, num,
   acc, shiftMonth, periodStart, periodEnd, balanceSeries, periodTotals, expenseByCat, jobsOf, INV_TYPES, invValue, invGain, investTotal, netWorth,
-  netWorthTrend, allTags,
+  netWorthTrend, allTags, cashFlowKind, cashFlowTotals, momAccount, momState, momOwed,
 } from '@/core/core.js';
 import { Term } from '@/components/Term.jsx';
 import { motion } from 'motion/react';
@@ -13,6 +13,7 @@ import { useData, useUI, ui, go, openSheet, toast } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
 import { TxRow, Empty, MonthNav, Seg, Bar, BlurFade, MoneyTicker } from '@/components/kit.jsx';
 import SpotlightCard from '@/components/SpotlightCard.jsx';
+import { NamePicker } from '@/components/NamePicker.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
 import { AccountForm, ProjectForm, ClientForm, ClientDetail, DebtForm, DebtDetail, MemberEdit, ReminderCard, JobForm, InvestForm } from '@/sheets/forms.jsx';
 
@@ -23,6 +24,7 @@ const Avatar = ({ name, size }) => <div className="avatar" style={{ background: 
 export function Cuentas() {
   useData();
   const b = balances();
+  const momId = momAccount()?.id, mom = momState(b), held = momOwed(b);
   const ruleOf = a => S.rules.find(r => r.accountId === a.id && r.on && r.pct > 0);
   const card = (a, i) => {
     const pct = a.goal > 0 ? Math.min(100, b[a.id] / a.goal * 100) : 0;
@@ -34,23 +36,25 @@ export function Cuentas() {
             <div className="acc-ico" style={{ background: a.color + '1f', color: a.color }}><Ico e={a.icon} /></div>
             <div style={{ minWidth: 0 }}><div className="acc-name">{a.name}</div><div className="faint small">{KIND_NAMES[a.kind]}{rule ? ` · recibe ${rule.pct}%` : ''}</div></div>
           </div>
-          <div className={'acc-bal ' + (b[a.id] < 0 ? 'neg' : '')}><MoneyTicker value={b[a.id]} id={'acc-' + a.id} /></div>
+          <div className={'acc-bal ' + (a.id !== momId && b[a.id] < 0 ? 'neg' : '')}><MoneyTicker value={a.id === momId ? mom.v : b[a.id]} id={'acc-' + a.id} /></div>
           <div className="acc-foot">
-            {a.goal ? <><div className="row between small muted"><span>{b[a.id] >= a.goal ? 'Meta cumplida' : `Meta ${money(a.goal)}`}</span><span className="num">{Math.round(pct)}%</span></div><Bar pct={pct} color={a.color} /></> : <div className="faint small">Sin monto objetivo</div>}
+            {a.id === momId ? <div className="small muted">{mom.text}</div>
+              : a.goal ? <><div className="row between small muted"><span>{b[a.id] >= a.goal ? 'Meta cumplida' : `Meta ${money(a.goal)}`}</span><span className="num">{Math.round(pct)}%</span></div><Bar pct={pct} color={a.color} /></>
+                : a.kind !== 'external' && <div className="faint small">Sin monto objetivo</div>}
           </div>
         </SpotlightCard>
       </BlurFade>
     );
   };
   const sum = list => r2(list.reduce((x, a) => x + b[a.id], 0));
-  const sec = (title, list) => list.length ? <><div className="acc-sum"><h2>{title}</h2><span className="num">{money(sum(list))}</span></div><div className="acc-cards">{list.map(card)}</div></> : null;
+  const sec = (title, list, total = true) => list.length ? <><div className="acc-sum"><h2>{title}</h2>{total && <span className="num">{money(sum(list))}</span>}</div><div className="acc-cards">{list.map(card)}</div></> : null;
   const main = S.accounts.filter(a => a.kind === 'main'), cash = S.accounts.filter(a => a.kind === 'cash');
   const metas = S.accounts.filter(a => a.kind === 'meta');
   const liquid = [...main, ...cash];
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Cuentas y metas</h1><p>Total <b className="num">{money(totalOwn(b))}</b></p></div>
+        <div><h1>Cuentas y metas</h1><p>Total tuyo <b className="num">{money(totalOwn(b))}</b>{held > 0 ? <> · sin {money(held)} de tu madre</> : null}</p></div>
         <div className="row"><button className="btn btn-sm" onClick={() => startWizard('transfer')}><ArrowLeftRight />Mover</button><button className="btn btn-sm btn-primary" onClick={() => openSheet(() => <AccountForm />)}><Plus />Meta</button></div>
       </div>
       <div className="acc-sum"><h2>Activos líquidos</h2><span className="num">{money(sum(liquid))}</span></div>
@@ -93,7 +97,7 @@ export function Cuentas() {
         </div>
       </>}
       {sec('Cuentas de proyectos', S.accounts.filter(a => a.kind === 'project'))}
-      {sec('Cuentas externas · no suman a tu total', S.accounts.filter(a => a.kind === 'external'))}
+      {sec('Cuentas externas · no suman a tu total', S.accounts.filter(a => a.kind === 'external'), false)}
       <p className="faint small mt">Selecciona una cuenta para ajustar su saldo, modificar la meta o consultar sus movimientos.</p>
     </div>
   );
@@ -175,7 +179,6 @@ export function Proyecto() {
   useData();
   const { projectId, memberFilter: f } = useUI();
   const [q, setQ] = useState('');
-  const [mName, setMName] = useState('');
   const p = project(projectId);
   const [mPrice, setMPrice] = useState(p?.price || '');
   if (!p) return <Clientes />;
@@ -189,12 +192,11 @@ export function Proyecto() {
   const others = S.clients.filter(c => !p.members.some(m => m.clientId === c.id)).sort((a, b) => a.name.localeCompare(b.name));
   const pays = sortTx(S.tx.filter(t => t.projectId === p.id));
   const toggleDone = m => { m.done = !m.done; save(); toast(m.done ? 'Trabajo marcado como hecho' : 'Trabajo pendiente'); };
-  const addMember = () => {
-    const name = mName.trim(); if (!name) return toast('Escribe un nombre');
-    let c = S.clients.find(x => x.name.toLowerCase() === name.toLowerCase());
+  const addMember = name => {
+    let c = S.clients.find(x => norm(x.name).trim() === norm(name).trim());
     if (!c) { c = { id: uid(), name, phone: '', note: '' }; S.clients.push(c); }
     if (p.members.some(m => m.clientId === c.id)) return toast('Ya está en el proyecto');
-    p.members.push({ clientId: c.id, price: num(mPrice) || p.price, done: false }); save(); setMName(''); toast(`${c.name} agregado`);
+    p.members.push({ clientId: c.id, price: num(mPrice) || p.price, done: false }); save(); toast(`${c.name} agregado`);
   };
   const addExisting = c => { if (!p.members.some(m => m.clientId === c.id)) p.members.push({ clientId: c.id, price: num(mPrice) || p.price, done: false }); save(); toast(`${c.name} agregado`); };
   const pill = r => r.status === 'pagado' ? <span className="pill green">Cobrado {money(r.paid)}</span> : r.status === 'abono' ? <span className="pill gold">Abonó {money(r.paid)} · falta {money(r.owe)}</span> : <span className="pill red">Sin pagar · {money(r.owe)}</span>;
@@ -238,13 +240,8 @@ export function Proyecto() {
         <div className="grid" style={{ alignContent: 'start' }}>
           <div className="card">
             <h2>Agregar clientes</h2>
-            <div className="row">
-              <input value={mName} onChange={e => setMName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addMember()} placeholder="Nombre de cliente nuevo" aria-label="Nombre" />
-              <input value={mPrice} onChange={e => setMPrice(e.target.value)} type="number" inputMode="decimal" style={{ width: 96 }} aria-label="Precio" />
-              <button className="btn btn-primary" style={{ height: 44 }} onClick={addMember} aria-label="Agregar"><Plus /></button>
-            </div>
-            {others.length > 0 && <><div className="group-label" style={{ marginTop: 16 }}>Clientes registrados: selecciona para agregar</div>
-              <div className="chips">{others.map(c => <button key={c.id} className="chip" onClick={() => addExisting(c)}><Avatar name={c.name} size={22} />{c.name}</button>)}</div></>}
+            <label className="field"><span>Precio para quien agregues</span><input value={mPrice} onChange={e => setMPrice(e.target.value)} type="number" inputMode="decimal" /></label>
+            <NamePicker items={others} onPick={addExisting} onCreate={addMember} />
           </div>
           <div className="card"><h2>Pagos recibidos</h2><div className="tx-list">{pays.length ? pays.map(t => <TxRow key={t.id} t={t} />) : <p className="muted small">Aún no hay pagos.</p>}</div></div>
         </div>
@@ -327,10 +324,48 @@ export function Informes() {
       </div>
     );
   };
+  const monthCard = (ym, i) => {
+    const r = periodReport(ym);
+    const byCat = expenseByCat(ym);
+    const free = r2(r.m.incomeA - r.m.dist - r.spent);
+    const flows = cashFlowTotals(S.tx.filter(t => ymOf(t.date) === ym));
+    const pending = ym === cur && momState()?.v > 0;
+    const where = [
+      ...r.m.byRule.filter(x => x.amount > 0).map(x => ({ name: x.name, v: x.amount, color: acc(x.accountId)?.color || '#4d8dff' })),
+      ...(r.spent > 0 ? [{ name: 'Egresos', v: r.spent, color: '#ff453a' }] : []),
+      ...(free > 0 ? [{ name: 'Flujo neto', v: free, color: 'rgba(238,241,247,.35)' }] : []),
+    ];
+    return (
+      <BlurFade key={ym} delay={0.04 * i}>
+        <div className="card">
+          <h2>{monthLabel(ym)} {ym === cur ? <span className="pill gold">En curso</span> : <span className="pill">Cerrado</span>}</h2>
+          <p className="faint small" style={{ margin: '-8px 0 14px' }}>{periodRange(ym)} · {r.n} movimientos</p>
+          <div className="rep-kpis">
+            <div className="kpi"><span>Ingresos</span><b className="num pos">{money(r.m.incomeA)}</b></div>
+            <div className="kpi"><span>Ahorro</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(r.m.dist)}</b></div>
+            <div className="kpi"><span>Egresos</span><b className="num neg">{money(r.spent)}</b></div>
+            <div className="kpi"><span>Flujo neto</span><b className={'num ' + (free < 0 ? 'neg' : '')}>{money(free)}</b></div>
+          </div>
+          <div className="rep-grid">
+            <div><div className="group-label" style={{ marginTop: 0 }}>¿A dónde fue tu dinero?</div>{where.length ? <Donut items={where} center={money(r.m.incomeA)} sub="ingresos" size={140} thick={16} /> : <p className="faint small">Sin datos</p>}</div>
+            <div><div className="group-label" style={{ marginTop: 0 }}>Gastos por categoría</div>{byCat.length ? <Donut items={byCat} center={money(r.spent)} sub="gastado" size={140} thick={16} /> : <p className="faint small">Sin gastos este mes</p>}</div>
+          </div>
+          <div className="rep-grid" style={{ marginTop: 18 }}>
+            {ranking('De dónde vino tu dinero', r.topInc, '#4ade80')}
+            {ranking('Metas que más recibieron', r.topMeta.map(x => ({ ...x, color: S.accounts.find(a => a.name === x.name)?.color })), '#60a5fa')}
+          </div>
+          {(flows.mine > 0 || flows.mom > 0 || flows.fromMom > 0 || pending) && <FlowTotals f={flows} now={ym === cur} />}
+        </div>
+      </BlurFade>
+    );
+  };
+  const top = periods.includes(cur) ? cur : periods[0];
+  const older = periods.filter(ym => ym !== top);
   return (
     <div className="page">
       <div className="page-head"><div><h1>Informes</h1><p>Cada periodo se cierra el día {S.cutDay} y su resumen queda aquí</p></div></div>
-      {(() => { const w = netWorth(); const rows = [['Activos líquidos', w.liquid, ''], ['Ahorro en metas y proyectos', w.saved, ''], ...(S.mods?.invest ? [['Inversiones (valor de mercado)', w.invest, '']] : []), ['Cuentas por cobrar', w.cobrar, ''], ['Pasivos', -w.pasivos, 'neg']];
+      <div style={{ marginBottom: 14 }}>{top ? monthCard(top, 0) : <div className="card"><Empty e="📊">Aquí aparecerá el resumen mensual cuando registres movimientos.</Empty></div>}</div>
+      {(() => { const w = netWorth(); const rows = [['Activos líquidos', w.liquid, ''], ['Ahorro en metas y proyectos', w.saved, ''], ...(S.mods?.invest ? [['Inversiones (valor de mercado)', w.invest, '']] : []), ['Cuentas por cobrar', w.cobrar, ''], ['Pasivos', -w.pasivos, 'neg'], ...(w.madre > 0 ? [['Dinero de tu madre por entregar', -w.madre, 'neg']] : [])];
         return <BlurFade><div className="card bs-card" style={{ marginBottom: 14 }}>
           <h2>Balance general <span className="end faint small">a hoy</span></h2>
           {rows.map(([n, v, c]) => <div className="flow-line" key={n}><span className="lbl"><Term k={n.startsWith('Inversiones') ? 'Valor de mercado' : n}>{n}</Term></span><span className={'num ' + c}>{v < 0 ? '−' : ''}{money(Math.abs(v))}</span></div>)}
@@ -348,38 +383,21 @@ export function Informes() {
           <PairBars data={hist} label={d => short(d.ym)} height={160} />
         </div></BlurFade>
       )}
-      <div className="grid">{periods.length ? periods.map((ym, i) => {
-        const r = periodReport(ym);
-        const byCat = expenseByCat(ym);
-        const free = r2(r.m.incomeA - r.m.dist - r.spent);
-        const where = [
-          ...r.m.byRule.filter(x => x.amount > 0).map(x => ({ name: x.name, v: x.amount, color: acc(x.accountId)?.color || '#4d8dff' })),
-          ...(r.spent > 0 ? [{ name: 'Egresos', v: r.spent, color: '#ff453a' }] : []),
-          ...(free > 0 ? [{ name: 'Flujo neto', v: free, color: 'rgba(238,241,247,.35)' }] : []),
-        ];
-        return (
-          <BlurFade key={ym} delay={0.04 * i}>
-            <div className="card">
-              <h2>{monthLabel(ym)} {ym === cur ? <span className="pill gold">En curso</span> : <span className="pill">Cerrado</span>}</h2>
-              <p className="faint small" style={{ margin: '-8px 0 14px' }}>{periodRange(ym)} · {r.n} movimientos</p>
-              <div className="rep-kpis">
-                <div className="kpi"><span>Ingresos</span><b className="num pos">{money(r.m.incomeA)}</b></div>
-                <div className="kpi"><span>Ahorro</span><b className="num" style={{ color: 'var(--sys-blue)' }}>{money(r.m.dist)}</b></div>
-                <div className="kpi"><span>Egresos</span><b className="num neg">{money(r.spent)}</b></div>
-                <div className="kpi"><span>Flujo neto</span><b className={'num ' + (free < 0 ? 'neg' : '')}>{money(free)}</b></div>
-              </div>
-              <div className="rep-grid">
-                <div><div className="group-label" style={{ marginTop: 0 }}>¿A dónde fue tu dinero?</div>{where.length ? <Donut items={where} center={money(r.m.incomeA)} sub="ingresos" size={140} thick={16} /> : <p className="faint small">Sin datos</p>}</div>
-                <div><div className="group-label" style={{ marginTop: 0 }}>Gastos por categoría</div>{byCat.length ? <Donut items={byCat} center={money(r.spent)} sub="gastado" size={140} thick={16} /> : <p className="faint small">Sin gastos este mes</p>}</div>
-              </div>
-              <div className="rep-grid" style={{ marginTop: 18 }}>
-                {ranking('De dónde vino tu dinero', r.topInc, '#4ade80')}
-                {ranking('Metas que más recibieron', r.topMeta.map(x => ({ ...x, color: S.accounts.find(a => a.name === x.name)?.color })), '#60a5fa')}
-              </div>
-            </div>
-          </BlurFade>
-        );
-      }) : <div className="card"><Empty e="📊">Aquí aparecerá el resumen mensual cuando registres movimientos.</Empty></div>}</div>
+      {older.length > 0 && <><div className="section-label">Meses anteriores</div><div className="grid">{older.map(monthCard)}</div></>}
+    </div>
+  );
+}
+
+/* retiros del periodo, lo que te transfirió tu madre y cómo quedan */
+function FlowTotals({ f, now }) {
+  const mom = momState();
+  const row = (label, v, cls = '') => <div className={'flow-line ' + cls}><span className="lbl">{label}</span><b className="num">{money(v)}</b></div>;
+  return (
+    <div className="flow-box">
+      <div className="group-label">{mom ? 'Efectivo y dinero de tu madre' : 'Efectivo'}</div>
+      {row('Retiraste para ti', f.mine)}
+      {mom && <>{row('Ella te transfirió', f.fromMom)}{row('Le entregaste', f.mom)}</>}
+      {mom && now && row(<>{mom.label}<small className="faint"> · hoy</small></>, mom.v, 'total')}
     </div>
   );
 }
@@ -388,7 +406,7 @@ export function Informes() {
 export function Movimientos() {
   useData();
   const { txFilter: f0 } = useUI();
-  const f = ['todo', 'ingresos', 'gastos', 'mover'].includes(f0) ? f0 : 'todo';
+  const f = ['todo', 'ingresos', 'gastos', 'retiros', 'mover'].includes(f0) ? f0 : 'todo';
   const [range, setRange] = useState('mes');
   const [tag, setTag] = useState('');
   const tags = allTags();
@@ -398,7 +416,7 @@ export function Movimientos() {
   const series = balanceSeries(from, to < from ? from : to);
   const hist = periodTotals(6);
   const short = ym => monthLabel(ym).split(' ')[0].slice(0, 3);
-  const match = t => (!tag || (t.tags || []).includes(tag)) && (f === 'todo' || (f === 'ingresos' && t.type === 'income') || (f === 'gastos' && t.type === 'expense') || (f === 'mover' && (t.type === 'transfer' || t.type === 'adjust' || t.type === 'invest' || t.type === 'divest')));
+  const match = t => (!tag || (t.tags || []).includes(tag)) && (f === 'todo' || (f === 'ingresos' && t.type === 'income') || (f === 'gastos' && t.type === 'expense') || (f === 'retiros' && !!cashFlowKind(t)) || (f === 'mover' && (t.type === 'transfer' || t.type === 'adjust' || t.type === 'invest' || t.type === 'divest')));
   const monthTx = S.tx.filter(t => ymOf(t.date) === S.month);
   const list = sortTx(monthTx.filter(match));
   const inc = r2(monthTx.filter(t => t.type === 'income' && acc(t.to)?.kind !== 'external').reduce((a, t) => a + t.amount, 0));
@@ -419,14 +437,15 @@ export function Movimientos() {
         </div></BlurFade>
       </div>
       <BlurFade delay={0.08}><div className="card">
-        <div className="row between wrap" style={{ marginBottom: 10 }}>
-          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['mover', 'Transferencias']]} />
+        <div className="seg-scroll">
+          <Seg id="txf" value={f} onChange={v => ui.set({ txFilter: v })} options={[['todo', 'Todo'], ['ingresos', 'Ingresos'], ['gastos', 'Gastos'], ['retiros', 'Retiros'], ['mover', 'Traspasos']]} />
         </div>
         {tags.length > 0 && <div className="chips" style={{ marginBottom: 10 }}>
           <button className={'chip ' + (!tag ? 'sel' : '')} onClick={() => setTag('')}>Todas las etiquetas</button>
           {tags.map(x => <button key={x} className={'chip ' + (tag === x ? 'sel' : '')} onClick={() => setTag(tag === x ? '' : x)}>#{x}</button>)}
         </div>}
-        <div className="mv-totals"><span>Ingresos <b className="num pos">{money(inc)}</b></span><span>Egresos <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>
+        {f === 'retiros' ? <div style={{ marginBottom: 12 }}><FlowTotals f={cashFlowTotals(monthTx)} now={S.month === ymOf(today)} /></div>
+          : <div className="mv-totals"><span>Ingresos <b className="num pos">{money(inc)}</b></span><span>Egresos <b className="num neg">{money(exp)}</b></span><span>{list.length} movimientos en {monthLabel(S.month)}</span></div>}
         <div className="tx-list">{out.length ? out : <Empty e="🗓️">No hay movimientos de este tipo en este mes.</Empty>}</div>
       </div></BlurFade>
     </div>

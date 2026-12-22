@@ -4,7 +4,7 @@ import { ArrowRight, ChevronRight, ChevronDown, Check, Lock } from 'lucide-react
 import { SY } from '@/core/sync.js';
 import { Bienvenida } from '@/sheets/onboarding.jsx';
 import { Term } from '@/components/Term.jsx';
-import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, fixedStatus, ymOf, todayISO, periodRange, investTotal, INV_TYPES, acc, cat, debtStats, clientPending, SRC_TYPES, dueCollections, fmtDate } from '@/core/core.js';
+import { S, r2, money, balances, totalOwn, monthSummary, pendingCash, pendingAvail, fixedStatus, ymOf, todayISO, periodRange, investTotal, INV_TYPES, acc, cat, debtStats, clientPending, SRC_TYPES, dueCollections, fmtDate, momOwed } from '@/core/core.js';
 import { useData, go, openSheet, useMedia } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
 import { MoneyTicker, Empty, MonthNav, BlurFade } from '@/components/kit.jsx';
@@ -37,7 +37,7 @@ export default function Inicio() {
   const projSum = r2(projAccs.reduce((a, p) => a + b[p.id], 0));
   const liquid = S.accounts.filter(a => a.kind === 'main' || a.kind === 'cash');
   const liquidSum = r2(liquid.reduce((a, x) => a + b[x.id], 0));
-  const pend = r2(pendingCash().reduce((a, t) => a + t.amount, 0));
+  const pend = pendingAvail(undefined, b);
   const fixed = fixedStatus(ymOf(todayISO()));
   const m = monthSummary(S.month);
   const owedDebts = S.debts.filter(d => d.dir === 'medeben').map(d => ({ d, st: debtStats(d) })).filter(x => !x.st.done);
@@ -82,16 +82,17 @@ export default function Inicio() {
             {S.mods?.invest && <div className="hg-r"><span><Ico e="📈" size={14} />Inversiones</span><span className="num">{money(invest)}</span></div>}
           </div>
         </div>
-        <p className="hero-note">Activos {money(r2(total + invest))}{meDeben > 0 ? ` + por cobrar ${money(meDeben)}` : ''}{debo > 0 ? ` − pasivos ${money(debo)}` : ''}</p>
+        <p className="hero-note">Activos {money(r2(total + invest + momOwed(b)))}{meDeben > 0 ? ` + por cobrar ${money(meDeben)}` : ''}{debo > 0 ? ` − pasivos ${money(debo)}` : ''}{momOwed(b) > 0 ? ` − ${money(momOwed(b))} de tu madre` : ''}</p>
       </div>
     </BlurFade>
   );
 
   const quickCard = (
     <BlurFade delay={dl()} style={{ order: 2 }}>
-      <div className="quick">
+      <div className="quick quick-5">
         <button onClick={() => startWizard('income')}><span className="qi"><Ico e="💸" /></span>Ingreso</button>
         <button onClick={() => startWizard('expense')}><span className="qi"><Ico e="🛒" /></span>Gasto</button>
+        <button onClick={() => startWizard('retiro')}><span className="qi"><Ico e="💵" /></span>Retiro</button>
         <button onClick={() => startWizard('transfer')}><span className="qi"><Ico e="⇄" /></span>Transferir</button>
         <button onClick={() => openSheet(() => <FixedIncome />)}><span className="qi"><Ico e="📌" /></span>Ingresos fijos</button>
       </div>

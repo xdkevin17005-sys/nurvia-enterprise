@@ -51,6 +51,7 @@ export function VoiceSheet() {
       <div className="voice-ex">
         <span>Ejemplos</span>
         <p>«Gasté 5 dólares en comida»</p><p>«Pagué 12 con 50 de transporte en efectivo»</p><p>«Me pagaron 40 de Paola»</p>
+        <p>«Retiré 20 con comisión de 0,45»</p><p>«Mi mamá me transfirió 30»</p>
       </div>
       {err && voiceSupported && <button className="btn" onClick={start}><RotateCcw />Intentar otra vez</button>}
     </div>

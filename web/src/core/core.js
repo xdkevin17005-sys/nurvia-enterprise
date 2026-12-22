@@ -135,7 +135,34 @@ export function balances() {
   }
   return b;
 }
-export const totalOwn = (b = balances()) => r2(S.accounts.filter(a => a.kind !== 'external').reduce((s, a) => s + b[a.id], 0));
+
+/* ---------- dinero de tu madre que aún guardas ----------
+   Es lo que salió de su cuenta hacia las tuyas y todavía no le has entregado (saldo negativo de su cuenta).
+   Sigue estando en tu banco o en tu efectivo, pero no es tuyo: no cuenta en tu total ni se puede asignar. */
+export const momAccount = () => S.accounts.find(a => a.id === 'mami' && a.kind === 'external') || S.accounts.find(a => a.kind === 'external') || null;
+export const momOwed = (b = balances()) => { const m = momAccount(); return m ? r2(Math.max(0, -(b[m.id] || 0))) : 0; };
+/** en qué cuentas tuyas está ese dinero: primero a las que ella transfirió */
+export function momReserve(b = balances()) {
+  const out = {}; let left = momOwed(b); if (!left) return out;
+  const mom = momAccount().id, net = {};
+  for (const t of S.tx) if (t.type === 'transfer') { if (t.from === mom) net[t.to] = (net[t.to] || 0) + t.amount; else if (t.to === mom) net[t.from] = (net[t.from] || 0) - t.amount; }
+  const order = S.accounts.filter(a => a.kind === 'main' || a.kind === 'cash').sort((x, y) => (net[y.id] || 0) - (net[x.id] || 0) || (x.kind === 'cash') - (y.kind === 'cash'));
+  for (const a of order) { const take = r2(Math.min(left, Math.max(0, b[a.id] || 0))); if (take > 0) { out[a.id] = take; left = r2(left - take); } }
+  return out;
+}
+/** lo que hay en una cuenta sin contar el dinero de tu madre */
+const ownIn = (id, b, res) => r2(Math.max(0, (b[id] || 0) - (res[id] || 0)));
+/** cómo estás con tu madre, en palabras */
+export function momState(b = balances()) {
+  const m = momAccount(); if (!m) return null;
+  const v = r2(b[m.id] || 0);
+  if (v < -0.004) return { v: r2(-v), label: 'Te queda por entregarle', text: `Te queda por entregarle ${money(-v)}` };
+  if (v > 0.004) return S.tx.some(t => t.type === 'income' && t.to === m.id)
+    ? { v, label: 'Tiene dinero tuyo', text: `Tiene ${money(v)} tuyos` }
+    : { v, label: 'Le diste de más', text: `Le diste ${money(v)} más de lo que te envió` };
+  return { v: 0, label: 'Están a mano', text: 'Están a mano: no le debes nada' };
+}
+export const totalOwn = (b = balances()) => r2(S.accounts.filter(a => a.kind !== 'external').reduce((s, a) => s + b[a.id], 0) - momOwed(b));
 
 export function monthSummary(ym) {
   const txs = S.tx.filter(t => ymOf(t.date) === ym);
@@ -215,6 +242,55 @@ export function memberRows(p) {
   }).filter(Boolean);
 }
 
+/* ---------- retiros y dinero de la madre ----------
+   Todo son transferencias normales (mismo formato): lo de tu madre entra y sale de tu cuenta
+   sin contar como ingreso ni gasto tuyo. Solo la comisión que pagas tú se anota como gasto. */
+const mainAccountId = () => (S.accounts.find(a => a.kind === 'main') || S.accounts[0]).id;
+const cashAccount = () => S.accounts.find(a => a.id === 'efectivo') || S.accounts.find(a => a.kind === 'cash') || null;
+/** 'mine': retiro para ti · 'mom': retiro para tu madre · 'fromMom': ella te transfirió · null: otra cosa */
+export function cashFlowKind(t) {
+  if (t.type !== 'transfer' || t.ruleId) return null;
+  const mom = momAccount()?.id, from = acc(t.from)?.kind, to = acc(t.to)?.kind;
+  if (from === 'main' && to === 'cash') return 'mine';
+  if ((from === 'main' || from === 'cash') && mom && t.to === mom) return 'mom';
+  if (mom && t.from === mom && (to === 'main' || to === 'cash')) return 'fromMom';
+  return null;
+}
+export const feeCategory = () => S.categories.find(c => norm(c.name).includes('comision')) || null;
+/** registra un retiro. fee = comisión + IVA del cajero. Devuelve un texto de error o el id del retiro. */
+export function addWithdrawal({ amount, forMom = false, fee = 0, feeByMom = false, date = todayISO(), note = '', from = mainAccountId() }) {
+  const dest = forMom ? momAccount() : cashAccount();
+  if (!dest) return { error: forMom ? 'No tienes la cuenta de tu madre' : 'No tienes una cuenta de efectivo' };
+  amount = r2(amount); fee = r2(Math.max(0, fee));
+  if (amount <= 0) return { error: 'Pon un monto' };
+  const id = uid();
+  // si tu madre cubre la comisión, sale junto con su dinero: no es gasto tuyo
+  const herFee = forMom && feeByMom ? fee : 0;
+  const notes = [note, herFee ? `Incluye ${money(herFee)} de comisión` : ''].filter(Boolean).join(' · ');
+  S.tx.push({ id, type: 'transfer', amount: r2(amount + herFee), from, to: dest.id, date, note: notes });
+  if (fee && !herFee) {
+    let c = feeCategory();
+    if (!c) { c = { id: uid(), name: 'Comisiones bancarias', group: 'necesario', icon: '🏦' }; S.categories.push(c); }
+    // parent: si borras el retiro, su comisión se borra con él
+    S.tx.push({ id: uid(), type: 'expense', amount: fee, categoryId: c.id, from, date, note: 'Comisión del retiro', parent: id });
+  }
+  return { id };
+}
+/** tu madre te transfirió: entra a tu cuenta sin contar como ingreso tuyo */
+export function addFromMom({ amount, to = mainAccountId(), date = todayISO(), note = '' }) {
+  const mom = momAccount();
+  if (!mom) return { error: 'No tienes la cuenta de tu madre' };
+  const id = uid();
+  S.tx.push({ id, type: 'transfer', amount: r2(amount), from: mom.id, to, date, note });
+  return { id };
+}
+/** totales de retiros y transferencias de tu madre en un periodo */
+export function cashFlowTotals(txs) {
+  const out = { mine: 0, mom: 0, fromMom: 0 };
+  for (const t of txs) { const k = cashFlowKind(t); if (k) out[k] = r2(out[k] + t.amount); }
+  return out;
+}
+
 export function addIncome({ amount, sourceId, projectId, clientId, to, date, note, rules }) {
   const id = uid();
   const k = acc(to)?.kind;
@@ -222,6 +298,11 @@ export function addIncome({ amount, sourceId, projectId, clientId, to, date, not
   return id;
 }
 export const pendingCash = accId => S.tx.filter(t => t.type === 'income' && t.pendingDist && (!accId || t.to === accId));
+/** lo que de verdad queda por distribuir: nunca más de lo que hay en la cuenta (si ya gastaste parte, eso no se reparte) */
+export const pendingAvail = (accId, b = balances()) => {
+  const res = momReserve(b); // el dinero de tu madre no se reparte
+  return r2([...new Set(pendingCash(accId).map(t => t.to))].reduce((s, id) => s + Math.min(r2(pendingCash(id).reduce((a, t) => a + t.amount, 0)), ownIn(id, b, res)), 0));
+};
 export const MIN_META = 1; // tu banco: mínimo $1 para meter o sacar de una meta
 export const activeRules = () => S.rules.filter(r => r.on !== false && r.pct > 0 && acc(r.accountId));
 /* ---- metas personales: reparten lo que dejan las reglas fijas, con una prioridad que rota cada mes ---- */
@@ -262,11 +343,11 @@ export function distPlan() {
   const pend = pendingCash().filter(t => acc(t.to));
   const byAcc = {}; for (const t of pend) (byAcc[t.to] = byAcc[t.to] || []).push(t);
   const ids = Object.keys(byAcc); const mainId = ids.find(id => acc(id).kind === 'main') || ids[0];
-  const rules = distRules(); const carry = S.carry || {}; const bal = balances();
+  const rules = distRules(); const carry = S.carry || {}; const bal = balances(); const res = momReserve(bal);
   const groups = ids.map(accId => {
     const pendSum = r2(byAcc[accId].reduce((a, t) => a + t.amount, 0));
-    // nunca repartir más de lo que hay de verdad en la cuenta (los gastos ya pagados reducen lo disponible)
-    const avail = r2(Math.max(0, bal[accId] ?? 0));
+    // nunca repartir más de lo que hay de verdad en la cuenta (ya gastado fuera, y sin el dinero de tu madre)
+    const avail = ownIn(accId, bal, res);
     const base = r2(Math.min(pendSum, avail));
     let rows = rules.map(r => { const c = accId === mainId ? r2(carry[r.id] || 0) : 0; return { r, raw: r2(base * r.pct / 100 + c), carryIn: c }; });
     // ajusta los centavos de redondeo en la meta prioritaria (o la mayor) para que la suma cuadre exacto
@@ -279,7 +360,7 @@ export function distPlan() {
     }
     rows = rows.map(x => ({ ...x, big: x.raw >= MIN_META }));
     const sent = r2(rows.filter(x => x.big).reduce((a, x) => a + x.raw, 0));
-    return { accId, pendSum, avail, base, capped: base < pendSum, rows, n: byAcc[accId].length, free: r2(base - sent), limit: want };
+    return { accId, pendSum, avail, base, capped: base < pendSum, momHeld: res[accId] || 0, rows, n: byAcc[accId].length, free: r2(base - sent), limit: want };
   });
   return { pend, groups, mainId, total: r2(pend.reduce((a, t) => a + t.amount, 0)) };
 }
@@ -368,8 +449,13 @@ export function txInfo(t) {
     const c = cat(t.categoryId); ico = c?.icon || '🧾'; title = c?.name || 'Gasto';
     sub = `${GROUPS[c?.group]?.name || 'Gasto'} · ${accName(t.from)}`; amt = '-' + money(t.amount); tone = 'neg';
   } else if (t.type === 'transfer') {
-    ico = t.ruleId ? '🎯' : '⇄'; title = t.ruleId ? (t.note || 'Págate primero') : 'Movimiento entre cuentas';
+    const flow = cashFlowKind(t);
+    ico = t.ruleId ? '🎯' : flow === 'mine' ? '💵' : flow === 'mom' ? '↗' : flow === 'fromMom' ? '↙' : '⇄';
+    title = t.ruleId ? (t.note || 'Págate primero') : flow === 'mine' ? 'Retiro para mí' : flow === 'mom' ? 'Entregado a mi madre' : flow === 'fromMom' ? 'Me transfirió mi madre' : 'Movimiento entre cuentas';
     sub = `${accName(t.from)} → ${accName(t.to)}`; amt = money(t.amount);
+    // lo de tu madre se lee de un vistazo: qué entró y qué salió
+    if (flow === 'mom') { sub = acc(t.from)?.kind === 'cash' ? 'Salió de tu efectivo' : 'Salió del banco'; amt = '-' + amt; tone = 'momout'; }
+    else if (flow === 'fromMom') { sub = acc(t.to)?.kind === 'cash' ? 'Entró en efectivo' : 'Entró al banco'; amt = '+' + amt; tone = 'momin'; }
   } else if (t.type === 'invest' || t.type === 'divest') {
     const h = S.investments.find(x => x.id === (t.type === 'invest' ? t.to : t.from));
     ico = '📈'; title = t.type === 'invest' ? `A inversión · ${h?.name || 'Inversión'}` : `Retiro de inversión · ${h?.name || 'Inversión'}`;
@@ -383,7 +469,7 @@ export function txInfo(t) {
     sub = (t.kindLabel || (inn ? 'Entrada por deuda' : 'Salida por deuda')) + ' · ' + accName(inn ? t.to : t.from);
     amt = (inn ? '+' : '-') + money(t.amount); tone = inn ? 'pos' : 'neg';
   }
-  if (t.note && t.type !== 'transfer') sub += ` · ${t.note}`;
+  if (t.note && (t.type !== 'transfer' || cashFlowKind(t))) sub += ` · ${t.note}`;
   return { ico, title, sub, amt, tone };
 }
 
@@ -398,12 +484,23 @@ export function txDelta(t) {
   if (t.type === 'divest') return own(t.to) ? t.amount : 0;
   return 0;
 }
+/** efecto de un movimiento en la cuenta de tu madre */
+function momDelta(t) {
+  const id = momAccount()?.id; if (!id) return 0;
+  if (t.type === 'income' || t.type === 'debt_in' || t.type === 'adjust' || t.type === 'divest') return t.to === id ? t.amount : 0;
+  if (t.type === 'transfer') return (t.to === id ? t.amount : 0) - (t.from === id ? t.amount : 0);
+  return t.from === id ? -t.amount : 0;
+}
 /** saldo total día a día entre dos fechas ISO (incluidas) */
 export function balanceSeries(fromISO, toISO) {
-  const byDay = {}; let start = 0;
-  for (const t of S.tx) { const v = txDelta(t); if (!v) continue; if (t.date < fromISO) start = r2(start + v); else if (t.date <= toISO) byDay[t.date] = r2((byDay[t.date] || 0) + v); }
-  const out = []; let cur = start;
-  for (let d = fromISO; d <= toISO; d = addDays(d, 1)) { cur = r2(cur + (byDay[d] || 0)); out.push({ date: d, v: cur }); }
+  const byDay = {}, momDay = {}; let start = 0, momStart = 0;
+  for (const t of S.tx) {
+    const v = txDelta(t), m = momDelta(t); if (!v && !m) continue;
+    if (t.date < fromISO) { start = r2(start + v); momStart = r2(momStart + m); }
+    else if (t.date <= toISO) { byDay[t.date] = r2((byDay[t.date] || 0) + v); momDay[t.date] = r2((momDay[t.date] || 0) + m); }
+  }
+  const out = []; let cur = start, mom = momStart;
+  for (let d = fromISO; d <= toISO; d = addDays(d, 1)) { cur = r2(cur + (byDay[d] || 0)); mom = r2(mom + (momDay[d] || 0)); out.push({ date: d, v: r2(cur - Math.max(0, -mom)) }); }
   return out;
 }
 /** primer día del periodo (según el día de corte) */
@@ -446,10 +543,31 @@ export function periodReport(ym) {
 export function parseSay(text) {
   const t = spokenNumbers(norm(text));
   const m = t.match(/(\d+(?:[.,]\d{1,2})?)/); if (!m) return null;
-  const amount = num(m[1]);
   const has = name => { const n = norm(name).trim(); return n.length > 2 && new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t); };
-  const isIncome = /(recib|entr[oa]|me pag|me dio|me transfi|me deposit|cobr|ingres|gane)/.test(t) && !/(gaste|pague|compre)/.test(t);
-  const accWord = /efectivo|cash/.test(t) ? 'efectivo' : /mami|mama/.test(t) ? S.accounts.find(a => a.kind === 'external')?.id : null;
+  const mom = momAccount();
+  // «retiré 20 para mi mamá con comisión 0.45 e iva 0.07»
+  const fees = []; let rest = t;
+  // «…y pagué 1 de comisión»: ese «pagué» es parte de la comisión, no un gasto aparte
+  for (const re of [/(?:\b(?:pague|me cobraron|cobraron)\s+)?(?:comision(?:es)?|iva)(?:\s+(?:de|del|es))?\s+\$?(\d+(?:[.,]\d{1,2})?)/g, /(?:\b(?:pague|me cobraron|cobraron)\s+)?\$?(\d+(?:[.,]\d{1,2})?)\s+(?:de\s+)?(?:comision(?:es)?|iva)\b/g]) {
+    rest = rest.replace(re, (_, n) => { fees.push(num(n)); return ' '; });
+  }
+  const main = rest.match(/(\d+(?:[.,]\d{1,2})?)/);
+  // «retiré 3 de la meta viajes»: vuelve de la meta a tu cuenta, no es un gasto
+  if (main && /\b(retire|retiro|retiramos|retirar|saque)\b/.test(rest) && /\bmetas?\b/.test(rest) && !/(gaste|pague|compre)/.test(rest)) {
+    const meta = S.accounts.find(a => a.kind === 'meta' && (has(a.name) || norm(a.name).split(/\s+/).some(w => w.length > 3 && has(w))));
+    if (meta) return { kind: 'transfer', amount: num(main[1]), from: meta.id, to: mainAccountId(), note: text.trim() };
+  }
+  if (/\b(retire|retiro|retiramos|retirar)\b|\bsaque\b.*\b(cajero|banco)\b/.test(t) && !/(gaste|pague|compre|\bmetas?\b|inversion)/.test(rest) && main) {
+    const forMom = !!mom && /\b(mami|mama|madre)\b/.test(t);
+    return { kind: 'withdraw', amount: num(main[1]), forMom, fee: r2(fees.reduce((a, x) => a + x, 0)), note: text.trim() };
+  }
+  const amount = num((main || m)[1]);
+  const momSent = /\b(mami|mama|madre)\s+me\s+(transfi|deposit|paso|envio|mando)|\bme\s+(transfi\w*|deposit\w*|paso|envio|mando)\s+(mi\s+)?(mami|mama|madre)\b/.test(t);
+  if (mom && momSent && !/regal/.test(t)) return { kind: 'fromMom', amount, to: /efectivo|cash/.test(t) ? cashAccount()?.id || mainAccountId() : mainAccountId(), note: text.trim() };
+  const gift = /\bme regal(o|aron)\b/.test(t); // «mi mamá me regaló 20»: es un ingreso tuyo
+  const isIncome = (gift || /(recib|entr[oa]|me pag|me dio|me transfi|me deposit|cobr|ingres|gane)/.test(t)) && !/(gaste|pague|compre)/.test(t);
+  // «un regalo para mi mamá» es un gasto tuyo: no sale de la cuenta de ella
+  const accWord = /efectivo|cash/.test(t) ? 'efectivo' : /mami|mama|madre/.test(t) && !gift && !/\bpara\s+(mi\s+)?(mami|mama|madre)\b/.test(t) ? mom?.id : null;
   if (isIncome) {
     const c = S.clients.find(c => has(c.name) || has(c.name.split(' ')[0]));
     let projectId = null; if (c) projectId = (S.projects.find(p => !p.archived && p.members.some(x => x.clientId === c.id) && has(p.name)) || S.projects.find(p => !p.archived && p.members.some(x => x.clientId === c.id && x.price - memberPaid(p.id, c.id) > 0)) || S.projects.find(p => p.members.some(x => x.clientId === c.id)))?.id || null;
@@ -514,7 +632,8 @@ export function netWorth() {
   const cobrar = r2(open('medeben').reduce((x, st) => x + st.left, 0) + S.clients.reduce((x, c) => x + clientPending(c.id).pending, 0));
   const pasivos = r2(open('debo').reduce((x, st) => x + st.left, 0));
   const activos = r2(liquid + saved + invest);
-  return { liquid, saved, invest, activos, cobrar, pasivos, neto: r2(activos + cobrar - pasivos) };
+  const madre = momOwed(b); // está en tus cuentas, pero es de tu madre
+  return { liquid, saved, invest, activos, cobrar, pasivos, madre, neto: r2(activos + cobrar - pasivos - madre) };
 }
 
 /* ================= reglas automáticas, etiquetas y comercios ================= */
@@ -669,7 +788,8 @@ export function netWorthTrend(n = 6) {
   for (let k = n - 1; k >= 0; k--) {
     const ym = shiftMonth(last, -k); if (ym < first) continue;
     const end = periodEnd(ym) < today ? periodEnd(ym) : today;
-    out.push({ ym, date: end, v: r2(base + S.tx.filter(t => t.date <= end).reduce((a, t) => a + delta(t), 0)) });
+    const past = S.tx.filter(t => t.date <= end);
+    out.push({ ym, date: end, v: r2(base + past.reduce((a, t) => a + delta(t), 0) - Math.max(0, -past.reduce((a, t) => a + momDelta(t), 0))) });
   }
   if (out.length) out[out.length - 1].v = r2(totalOwn() + investTotal());
   return out;

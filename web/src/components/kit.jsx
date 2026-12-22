@@ -64,16 +64,17 @@ export function Seg({ id, value, options, onChange }) {
 export function SheetHead({ children }) {
   return (
     <div className="sheet-head">
-      <h3 className="sheet-title">{children}</h3>
+      <h3 className="sheet-title" id="sheet-title">{children}</h3>
       <button className="icon-btn" onClick={closeSheet} aria-label="Cerrar"><X /></button>
     </div>
   );
 }
 
 export function Bar({ pct, color, height }) {
+  const reduce = useReducedMotion();
   return (
     <div className="bar" style={height ? { height } : undefined}>
-      <motion.span initial={{ width: 0 }} animate={{ width: `${Math.max(0, Math.min(100, pct || 0))}%` }} transition={{ type: 'spring', bounce: 0, duration: 0.9 }} style={color ? { background: color } : undefined} />
+      <motion.span initial={reduce ? false : { width: 0 }} animate={{ width: `${Math.max(0, Math.min(100, pct || 0))}%` }} transition={{ type: 'spring', bounce: 0, duration: 0.9 }} style={color ? { background: color } : undefined} />
     </div>
   );
 }

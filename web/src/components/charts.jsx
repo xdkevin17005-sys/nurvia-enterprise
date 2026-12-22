@@ -93,9 +93,9 @@ export function PairBars({ data, height = 150, a = { key: 'inc', name: 'Ingresos
 }
 
 /** anillo pequeño de progreso hacia una meta (Magic UI) */
-export function Ring({ pct, color }) {
+export function Ring({ pct, color, className = '' }) {
   return (
     <AnimatedCircularProgressBar value={Math.max(0, Math.min(100, Math.round(pct || 0)))} gaugePrimaryColor={color} gaugeSecondaryColor="rgba(255,255,255,.08)"
-      className="ring-mui size-11 shrink-0 text-[10.5px] font-semibold" />
+      className={'ring-mui size-11 shrink-0 text-[10.5px] font-semibold ' + className} />
   );
 }

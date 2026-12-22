@@ -2,18 +2,19 @@
 import { useState } from 'react';
 import { Mic, Check, Copy, Trash2, ArrowLeftRight, MessageCircle, Phone, ChevronRight, CircleCheck, Clock, TriangleAlert } from 'lucide-react';
 import {
-  S, uid, num, r2, money, todayISO, fmtDay, fmtDate, acc, accName, project, client, debt, balances, pendingCash, distPlan, confirmDist,
+  S, uid, num, r2, money, todayISO, fmtDay, fmtDate, acc, accName, project, client, debt, balances, pendingCash, pendingAvail, distPlan, confirmDist,
   activeRules, addIncome, deleteTx, clientPending, memberPaid, debtStats, colorFor, initials, sortTx, waLink, PALETTE, save, MIN_META,
   personalMetas, personalPct, priorityFor, liveRows, autoPriority, setPriority, reminderText, addDays, PRIO_SHARE, jobsOf, INV_TYPES, invValue, numx,
-  monthlyInterest, rateOf, sendToInvestment, withdrawFromInvestment,
+  monthlyInterest, rateOf, sendToInvestment, withdrawFromInvestment, norm, cashFlowKind, momAccount, momState, addWithdrawal, addFromMom,
 } from '@/core/core.js';
 import { openSheet, closeSheet, toast, go, useData } from '@/lib/app-state.js';
 import { Ico, ACCOUNT_ICONS } from '@/lib/icons.jsx';
 import { SheetHead, TxRow, Bar, Empty } from '@/components/kit.jsx';
 import { startWizard } from '@/sheets/wizard.jsx';
 import { openVoice } from '@/sheets/voice.jsx';
+import { NamePicker } from '@/components/NamePicker.jsx';
 
-const Avatar = ({ name }) => <div className="avatar" style={{ background: colorFor(name) }}>{initials(name)}</div>;
+const Avatar = ({ name }) => <div className="avatar" aria-hidden="true" style={{ background: colorFor(name) }}>{initials(name)}</div>;
 const AccOptions = () => S.accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>);
 
 /* ---------- detalle de movimiento ---------- */
@@ -22,15 +23,16 @@ export function TxDetail({ id }) {
   const t = S.tx.find(x => x.id === id);
   if (!t) return <><SheetHead>Movimiento</SheetHead><Empty e="🧾">Este movimiento ya no existe.</Empty></>;
   const kids = S.tx.filter(x => x.parent === id);
+  const isFlow = !!cashFlowKind(t), parent = t.parent && S.tx.find(x => x.id === t.parent), ofFlow = parent && !!cashFlowKind(parent);
   const del = () => { if (!confirm('¿Eliminar este movimiento?')) return; deleteTx(id); save(); closeSheet(); toast('Eliminado'); };
   return <>
     <SheetHead>Movimiento</SheetHead>
     <div className="tx-list"><TxRow t={t} /></div>
     <p className="muted small">{fmtDay(t.date)}{t.note ? ' · ' + t.note : ''}</p>
     {(t.merchant || t.tags?.length > 0) && <div className="row wrap" style={{ gap: 6, marginBottom: 8 }}>{t.merchant && <span className="pill">{t.merchant}</span>}{(t.tags || []).map(x => <span className="pill gold" key={x}>#{x}</span>)}</div>}
-    {kids.length > 0 && <><div className="group-label">Págate primero aplicado</div><div className="tx-list">{kids.map(k => <TxRow key={k.id} t={k} />)}</div></>}
-    {t.parent && <p className="faint small">Este movimiento se generó a partir de un ingreso. Si eliminas el ingreso, también se eliminará.</p>}
-    <div className="sheet-foot"><button className="btn btn-danger" onClick={del}><Trash2 />Eliminar{kids.length ? ' con su reparto' : ''}</button></div>
+    {kids.length > 0 && <><div className="group-label">{isFlow ? 'Comisión de este retiro' : 'Págate primero aplicado'}</div><div className="tx-list">{kids.map(k => <TxRow key={k.id} t={k} />)}</div></>}
+    {t.parent && <p className="faint small">{ofFlow ? 'Es la comisión de un retiro. Si eliminas el retiro, también se eliminará.' : 'Este movimiento se generó a partir de un ingreso. Si eliminas el ingreso, también se eliminará.'}</p>}
+    <div className="sheet-foot"><button className="btn btn-danger" onClick={del}><Trash2 />Eliminar{kids.length ? (isFlow ? ' con su comisión' : ' con su reparto') : ''}</button></div>
   </>;
 }
 
@@ -77,6 +79,7 @@ export function DistPlan() {
   const P = distPlan();
   const [edits, setEdits] = useState({});
   if (!P.pend.length) return <><SheetHead>Asignar a metas</SheetHead><Empty e="🎯">No tienes ingresos pendientes de asignar.</Empty></>;
+  if (!P.groups.some(g => g.base > 0)) return <><SheetHead>Asignar a metas</SheetHead><Empty e="🎯">No hay dinero disponible para asignar: lo que estaba pendiente ya no está en la cuenta.</Empty></>;
   const live = Object.fromEntries(P.groups.map(g => [g.accId, liveRows(g, edits)]));
   const set = (g, x, patch) => setEdits(s => ({ ...s, [`${g.accId}:${x.r.id}`]: { ...s[`${g.accId}:${x.r.id}`], ...patch } }));
   const over = P.groups.find(g => live[g.accId].over > 0.004);
@@ -97,7 +100,7 @@ export function DistPlan() {
       return (
         <div className="card" key={g.accId} style={{ marginBottom: 12, padding: 16 }}>
           <h3><Ico e={a.icon} size={17} />Desde {a.name} <span className="num" style={{ marginLeft: 'auto' }}>{money(g.base)}</span></h3>
-          {g.capped && <p className="small" style={{ margin: '-4px 0 8px', color: 'var(--gold)' }}>Ingresos pendientes: {money(g.pendSum)}, pero en {a.name} hay {money(g.avail)} (ya descontados tus gastos). Se reparte solo lo que tienes.</p>}
+          {g.capped && <p className="small" style={{ margin: '-4px 0 8px', color: 'var(--gold)' }}>Ingresos pendientes: {money(g.pendSum)}, pero tuyos en {a.name} hay {money(g.avail)} (ya descontados tus gastos{g.momHeld > 0 ? ` y sin ${money(g.momHeld)} de tu madre` : ''}). Se reparte solo lo tuyo.</p>}
           {a.kind === 'cash' && <p className="muted small" style={{ margin: '-4px 0 8px' }}>Este dinero está en efectivo: deposítalo en tu banco y luego transfiérelo a cada meta.</p>}
           {L.rows.map(o => (
             <label className="toggle-row" key={o.x.r.id}>
@@ -164,9 +167,10 @@ export function AccountForm({ id }) {
   const [rate, setRate] = useState(a0?.rate || '');
   const [bal, setBal] = useState(isNew ? '' : String(b[a0.id]));
   const isMeta = isNew || a0.kind === 'meta';
+  const mom = !isNew && a0.id === momAccount()?.id ? momState(b) : null;
   const canInvest = !isNew && S.mods?.invest && S.investments.length > 0 && a0.kind === 'meta';
   const txs = isNew ? [] : sortTx(S.tx.filter(t => t.to === a0.id || t.from === a0.id)).slice(0, 12);
-  const pend = !isNew && (a0.kind === 'cash' || a0.kind === 'main') ? r2(pendingCash(a0.id).reduce((s, t) => s + t.amount, 0)) : 0;
+  const pend = !isNew && (a0.kind === 'cash' || a0.kind === 'main') ? pendingAvail(a0.id, b) : 0;
   const saveIt = () => {
     if (!name.trim()) return toast('Ingresa un nombre');
     let a = acc(id);
@@ -187,12 +191,15 @@ export function AccountForm({ id }) {
     <SheetHead>{isNew ? 'Nueva meta' : <><Ico e={a0.icon} />{a0.name}</>}</SheetHead>
     {!isNew && (
       <div className="card" style={{ marginBottom: 16, padding: 16 }}>
-        <div className="muted small">Saldo</div>
-        <div className="num" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}>{money(b[a0.id])}</div>
+        <div className="muted small">{mom ? mom.label : 'Saldo'}</div>
+        <div className="num" style={{ fontSize: 34, fontWeight: 600, letterSpacing: '-.025em' }}>{money(mom ? mom.v : b[a0.id])}</div>
+        {mom && <p className="faint small" style={{ margin: '6px 0 0' }}>Sale de comparar lo que ella te transfirió con lo que le entregaste. Si no es correcto, escribe 0 en «Saldo real» y guarda: empiezan de cero.</p>}
         {pend > 0 && <button className="btn btn-sm btn-blue mt" onClick={() => openSheet(() => <DistPlan />)}><Ico e="🎯" />Asignar {money(pend)}</button>}
         <div className="row wrap mt">
           <button className="btn btn-sm btn-primary" onClick={() => startWizard('transfer', { to: a0.id, _toTouched: true })}><ArrowLeftRight />Transferir aquí</button>
-          <button className="btn btn-sm" onClick={() => startWizard('transfer', { from: a0.id })}>Retirar de aquí</button>
+          {a0.kind === 'main'
+            ? <button className="btn btn-sm" onClick={() => startWizard('retiro', { from: a0.id })}><Ico e="💵" />Registrar retiro</button>
+            : <button className="btn btn-sm" onClick={() => startWizard('transfer', { from: a0.id })}>Retirar de aquí</button>}
           {canInvest && <button className="btn btn-sm" onClick={() => openSheet(() => <SendToInvest accId={a0.id} />)}><Ico e="📈" />Pasar a inversión</button>}
         </div>
         {rateOf(a0) > 0 && b[a0.id] > 0 && <p className="faint small" style={{ margin: '12px 0 0' }}>Con {rateOf(a0)}% anual, este saldo gana ≈ {money(monthlyInterest(a0))} al mes.</p>}
@@ -201,7 +208,7 @@ export function AccountForm({ id }) {
     <label className="field"><span>Nombre</span><input value={name} onChange={e => setName(e.target.value)} placeholder="Ej: Fondo de emergencia" /></label>
     <div className="field"><span>Ícono</span><div className="chips">{ACCOUNT_ICONS.map(i => <button key={i} className={'chip ' + (icon === i ? 'sel' : '')} style={{ padding: '0 11px' }} onClick={() => setIcon(i)} aria-label="Ícono"><Ico e={i} /></button>)}</div></div>
     <div className="field-row">
-      <label className="field"><span>Monto objetivo (opcional)</span><input type="number" inputMode="decimal" value={goal} onChange={e => setGoal(e.target.value)} placeholder="0" /></label>
+      {a0?.kind !== 'external' && <label className="field"><span>Monto objetivo (opcional)</span><input type="number" inputMode="decimal" value={goal} onChange={e => setGoal(e.target.value)} placeholder="0" /></label>}
       <label className="field"><span>{isNew ? 'Saldo inicial' : 'Saldo real (para ajustar)'}</span><input type="number" inputMode="decimal" value={bal} onChange={e => setBal(e.target.value)} placeholder="0" /></label>
     </div>
     {isMeta && <div className="field-row">
@@ -336,10 +343,11 @@ export function JobForm() {
   const cats = [...new Set(S.debts.filter(d => d.job && d.category).map(d => d.category))];
   const [f, setF] = useState({ client: '', concept: '', category: '', price: '', date: todayISO(), paid: false, acc: 'principal', due: '' });
   const up = k => e => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
-  const known = S.clients.find(c => c.name.trim().toLowerCase() === f.client.trim().toLowerCase());
+  const known = S.clients.find(c => norm(c.name).trim() === norm(f.client).trim());
+  const set = (k, v) => setF(p => ({ ...p, [k]: v }));
   const saveIt = () => {
     const name = f.client.trim(), price = num(f.price);
-    if (!name || !f.concept.trim() || price <= 0) return toast('Ingresa el cliente, el trabajo y el precio');
+    if (!name || !f.concept.trim() || price <= 0) return toast('Elige el cliente e ingresa el trabajo y el precio');
     let c = known; if (!c) { c = { id: uid(), name, phone: '', note: '' }; S.clients.push(c); }
     const d = { id: uid(), dir: 'medeben', job: true, clientId: c.id, person: c.name, concept: f.concept.trim(), category: f.category.trim(), total: price, date: f.date || todayISO(), payments: [], plan: null, sourceId: 's-negocio' };
     if (f.due && !f.paid) d.due = f.due;
@@ -355,15 +363,12 @@ export function JobForm() {
   return <>
     <SheetHead>Nuevo trabajo único</SheetHead>
     <p className="muted small" style={{ marginTop: -6 }}>Algo que hiciste una sola vez para un cliente. Si aún no te paga, queda en «Por cobrar».</p>
-    <label className="field"><span>Cliente</span><input list="job-clients" value={f.client} onChange={up('client')} placeholder="Nombre del cliente" autoFocus />
-      <datalist id="job-clients">{S.clients.map(c => <option key={c.id} value={c.name} />)}</datalist>
-      {f.client.trim() && <small className="faint">{known ? 'Cliente registrado' : 'Se creará como cliente nuevo'}</small>}</label>
+    <div className="field"><span>Cliente</span>
+      <NamePicker items={[...S.clients].sort((a, b) => a.name.localeCompare(b.name))} value={f.client} onPick={c => set('client', c.name)} onCreate={v => set('client', v)} /></div>
     <label className="field"><span>¿Qué trabajo hiciste?</span><input value={f.concept} onChange={up('concept')} placeholder="Ej.: informe de producción" /></label>
-    <div className="field-row">
-      <label className="field"><span>Tipo de trabajo</span><input list="job-cats" value={f.category} onChange={up('category')} placeholder="Ej.: informe, diseño, curso" />
-        <datalist id="job-cats">{cats.map(x => <option key={x} value={x} />)}</datalist></label>
-      <label className="field"><span>Precio</span><input type="number" inputMode="decimal" value={f.price} onChange={up('price')} placeholder="0" /></label>
-    </div>
+    <div className="field"><span>Tipo de trabajo, opcional</span>
+      <NamePicker items={cats.map(x => ({ id: x, name: x, ico: '🧩' }))} value={f.category} placeholder="Ej.: informe, diseño, curso" onPick={x => set('category', x.name)} onCreate={v => set('category', v)} onClear={() => set('category', '')} /></div>
+    <label className="field"><span>Precio</span><input type="number" inputMode="decimal" value={f.price} onChange={up('price')} placeholder="0" /></label>
     <label className="field"><span>Fecha</span><input type="date" value={f.date} onChange={up('date')} /></label>
     <label className="toggle-row"><input type="checkbox" checked={f.paid} onChange={up('paid')} /><div className="grow"><b style={{ fontWeight: 500 }}>Ya me pagó</b><div className="muted small">Se registra como ingreso y pasa a «Por distribuir»</div></div></label>
     {f.paid ? <label className="field mt"><span>Entra a</span><select value={f.acc} onChange={up('acc')}><AccOptions /></select></label>
@@ -377,9 +382,11 @@ export function DebtForm({ dir: dir0 }) {
   const [dir, setDir] = useState(dir0 || 'medeben');
   const [f, setF] = useState({ person: '', total: '', concept: '', date: todayISO(), cuotas: '', freq: 'mensual', start: todayISO(), move: false, acc: 'principal', due: '', remind: '', phone: '' });
   const up = k => e => setF(p => ({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
+  // nombres que ya conoces: clientes y personas de otras deudas, sin repetir
+  const people = [...new Map([...S.debts.map(d => ({ name: d.person, phone: d.phone })), ...S.clients].filter(x => x.name).map(x => [norm(x.name).trim(), { id: norm(x.name).trim(), name: x.name, phone: x.phone || '' }])).values()].sort((a, b) => a.name.localeCompare(b.name));
   const saveIt = () => {
     const person = f.person.trim(), total = num(f.total);
-    if (!person || total <= 0) return toast('Ingresa el nombre y el monto');
+    if (!person || total <= 0) return toast('Elige o añade el nombre e ingresa el monto');
     const cu = parseInt(f.cuotas) || 0;
     const d = { id: uid(), dir, person, concept: f.concept.trim(), total, date: f.date || todayISO(), payments: [], plan: cu > 0 ? { cuotas: cu, freq: f.freq, start: f.start || todayISO() } : null };
     if (f.due) d.due = f.due;
@@ -396,10 +403,9 @@ export function DebtForm({ dir: dir0 }) {
     <div className="seg" style={{ display: 'flex' }}>
       {[['medeben', 'Por cobrar'], ['debo', 'Por pagar']].map(([k, l]) => <button key={k} style={{ flex: 1 }} className={dir === k ? 'active' : ''} onClick={() => setDir(k)}>{dir === k && <span className="seg-bg" />}<span>{l}</span></button>)}
     </div>
-    <div className="field-row">
-      <label className="field"><span>{dir === 'debo' ? 'Acreedor (a quién le debes)' : 'Deudor (quién te debe)'}</span><input value={f.person} onChange={up('person')} /></label>
-      <label className="field"><span>Monto total</span><input type="number" inputMode="decimal" value={f.total} onChange={up('total')} /></label>
-    </div>
+    <div className="field"><span>{dir === 'debo' ? 'Acreedor (a quién le debes)' : 'Deudor (quién te debe)'}</span>
+      <NamePicker items={people} value={f.person} onPick={x => setF(p => ({ ...p, person: x.name, phone: p.phone || x.phone }))} onCreate={v => setF(p => ({ ...p, person: v }))} /></div>
+    <label className="field"><span>Monto total</span><input type="number" inputMode="decimal" value={f.total} onChange={up('total')} /></label>
     <label className="field"><span>Concepto</span><input value={f.concept} onChange={up('concept')} placeholder={dir === 'debo' ? 'Ej.: préstamo para laptop' : 'Ej.: préstamo para pasajes'} /></label>
     <label className="field"><span>Fecha</span><input type="date" value={f.date} onChange={up('date')} /></label>
     <div className="field-row">
@@ -509,17 +515,23 @@ export function ReminderCard({ d, generic }) {
 /* ---------- menú rápido ---------- */
 export function QuickMenu() {
   const item = (e, label, fn) => <button onClick={fn}><span className="qi"><Ico e={e} /></span>{label}</button>;
+  const more = (e, label, fn) => <button className="chip" onClick={fn}><Ico e={e} />{label}</button>;
   return <>
     <SheetHead>¿Qué quieres registrar?</SheetHead>
     <button className="voice-cta" onClick={openVoice}><span className="voice-cta-ico"><Mic size={20} /></span><span><b>Dictar</b><small>Di «gasté 5 en comida» y lo registro</small></span></button>
-    <div className="quick" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+    <div className="quick">
       {item('💸', 'Ingreso', () => startWizard('income'))}
       {item('🛒', 'Gasto', () => startWizard('expense'))}
-      {item('⇄', 'Transferir a una meta', () => startWizard('transfer'))}
-      {item('📌', 'Ingresos fijos', () => openSheet(() => <FixedIncome />))}
-      {item('🤝', 'Deuda o préstamo', () => openSheet(() => <DebtForm />))}
-      {item('🧩', 'Trabajo único', () => openSheet(() => <JobForm />))}
-      {item('📁', 'Proyecto', () => openSheet(() => <ProjectForm />))}
+      {item('💵', 'Retiro', () => startWizard('retiro'))}
+      {item('⇄', 'Transferir', () => startWizard('transfer'))}
+    </div>
+    <div className="group-label">Más</div>
+    <div className="chips">
+      {momAccount() && more('👩', 'Me transfirió mi madre', () => startWizard('mom'))}
+      {more('📌', 'Ingresos fijos', () => openSheet(() => <FixedIncome />))}
+      {more('🤝', 'Deuda o préstamo', () => openSheet(() => <DebtForm />))}
+      {more('🧩', 'Trabajo único', () => openSheet(() => <JobForm />))}
+      {more('📁', 'Proyecto', () => openSheet(() => <ProjectForm />))}
     </div>
   </>;
 }
@@ -527,12 +539,27 @@ export function QuickMenu() {
 /* ---------- confirmar lo escrito ---------- */
 export function SayConfirm({ r, text }) {
   const line = (k, v) => <div className="flow-line"><span className="lbl muted">{k}</span><b style={{ fontWeight: 500 }}>{v}</b></div>;
+  const flow = r.kind === 'withdraw' || r.kind === 'fromMom';
+  const [byMom, setByMom] = useState(true);
+  const main = S.accounts.find(a => a.kind === 'main')?.id;
+  const short = r.kind === 'withdraw' && r2(r.amount + r.fee) > (balances()[main] || 0) + 0.004;
   const saveIt = () => {
-    if (r.kind === 'income') addIncome({ amount: r.amount, sourceId: r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, date: todayISO(), note: r.note, rules: activeRules().map(x => x.id) });
+    if (r.kind === 'transfer') {
+      if (r.amount < MIN_META) return toast(`Tu banco pide mínimo ${money(MIN_META)} para sacar de una meta`);
+      S.tx.push({ id: uid(), type: 'transfer', amount: r.amount, from: r.from, to: r.to, date: todayISO(), note: r.note });
+    } else if (flow) {
+      const res = r.kind === 'withdraw'
+        ? addWithdrawal({ amount: r.amount, forMom: r.forMom, fee: r.fee, feeByMom: r.forMom && byMom, note: r.note })
+        : addFromMom({ amount: r.amount, to: r.to, note: r.note });
+      if (res.error) return toast(res.error);
+    } else if (r.kind === 'income') addIncome({ amount: r.amount, sourceId: r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, date: todayISO(), note: r.note, rules: activeRules().map(x => x.id) });
     else S.tx.push({ id: uid(), type: 'expense', amount: r.amount, categoryId: r.categoryId, from: r.from, date: todayISO(), note: r.note, ...(r.tags?.length ? { tags: r.tags } : {}), ...(r.merchant ? { merchant: r.merchant } : {}) });
     save(); closeSheet(); toast('Registrado', r.kind === 'income');
   };
-  const fix = () => startWizard(r.kind, r.kind === 'income'
+  const fix = () => r.kind === 'transfer' ? startWizard('transfer', { amount: String(r.amount), from: r.from, to: r.to, note: r.note })
+    : flow ? startWizard(r.kind === 'withdraw' ? 'retiro' : 'mom', r.kind === 'withdraw'
+    ? { amount: String(r.amount), forMom: r.forMom, fee: r.fee ? String(r.fee) : '', feeByMom: byMom, note: r.note, _step: 1 }
+    : { amount: String(r.amount), to: r.to, note: r.note, _step: 1 }) : startWizard(r.kind, r.kind === 'income'
     ? { amount: String(r.amount), sourceId: r.projectId ? '__project' : r.sourceId, projectId: r.projectId, clientId: r.clientId, to: r.to, _toTouched: true, note: r.note }
     : { amount: String(r.amount), categoryId: r.categoryId, from: r.from, note: r.note, tagsText: (r.tags || []).join(' ') });
   const catName = S.categories.find(c => c.id === r.categoryId)?.name || 'Sin categoría';
@@ -540,7 +567,17 @@ export function SayConfirm({ r, text }) {
     <SheetHead>Confirma el registro</SheetHead>
     <p className="muted" style={{ marginTop: -6 }}>«{text}»</p>
     <div className="summary-box">
-      {r.kind === 'income' ? <>
+      {r.kind === 'withdraw' ? <>
+        {line('Tipo', 'Retiro del banco')}{line('Monto', money(r.amount))}
+        {line('Para', r.forMom ? 'Mi madre (no es gasto tuyo)' : 'Mí (queda en efectivo)')}
+        {r.fee > 0 && line('Comisión', `${money(r.fee)} · ${r.forMom && byMom ? 'la cubre tu madre' : 'gasto tuyo'}`)}
+      </> : r.kind === 'transfer' ? <>
+        {line('Tipo', 'Sacar de una meta')}{line('Monto', money(r.amount))}
+        {line('Sale de', accName(r.from))}{line('Entra a', accName(r.to))}
+      </> : r.kind === 'fromMom' ? <>
+        {line('Tipo', 'Me transfirió mi madre')}{line('Monto', money(r.amount))}
+        {line('Entra a', accName(r.to))}
+      </> : r.kind === 'income' ? <>
         {line('Tipo', 'Ingreso')}{line('Monto', money(r.amount))}
         {line('De', r.projectId ? `${client(r.clientId)?.name} · ${project(r.projectId)?.name}` : S.sources.find(s => s.id === r.sourceId)?.name || 'Sin fuente')}
         {line('Entra a', accName(r.to))}
@@ -551,6 +588,12 @@ export function SayConfirm({ r, text }) {
         {line('Sale de', accName(r.from))}
       </>}
     </div>
+    {r.kind === 'withdraw' && r.forMom && r.fee > 0 && <div className="field mt"><span>¿Quién paga la comisión?</span>
+      <div className="chips">
+        <button type="button" className={'chip ' + (byMom ? 'sel' : '')} aria-pressed={byMom} onClick={() => setByMom(true)}>La cubre mi madre</button>
+        <button type="button" className={'chip ' + (!byMom ? 'sel' : '')} aria-pressed={!byMom} onClick={() => setByMom(false)}>La pago yo</button>
+      </div></div>}
+    {short && <p className="small neg" style={{ margin: '10px 2px 0' }}>En {accName(main)} solo hay {money(balances()[main] || 0)}. Revisa el monto antes de guardar.</p>}
     <div className="sheet-foot"><button className="btn" onClick={fix}>Corregir</button><button className="btn btn-primary" onClick={saveIt}><Check />Guardar</button></div>
   </>;
 }

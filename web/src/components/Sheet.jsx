@@ -15,7 +15,7 @@ export default function SheetHost() {
       <Drawer.Root open={open} onOpenChange={onOpenChange} repositionInputs={false}>
         <Drawer.Portal>
           <Drawer.Overlay className="sheet-overlay" />
-          <Drawer.Content className="sheet-drawer" aria-describedby={undefined}>
+          <Drawer.Content className="sheet-drawer" aria-describedby={undefined} aria-labelledby="sheet-title" aria-label="NURVIA">
             <div className="grabber" />
             <Drawer.Title className="sr-only">NURVIA</Drawer.Title>
             <div className="sheet-body" key={key}>{render?.()}</div>
@@ -32,7 +32,7 @@ export default function SheetHost() {
             <Dialog.Overlay asChild forceMount>
               <motion.div className="sheet-overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} />
             </Dialog.Overlay>
-            <Dialog.Content asChild forceMount aria-describedby={undefined}>
+            <Dialog.Content asChild forceMount aria-describedby={undefined} aria-labelledby="sheet-title" aria-label="NURVIA">
               <motion.div
                 className="sheet-dialog"
                 style={{ x: '-50%', y: '-50%' }}

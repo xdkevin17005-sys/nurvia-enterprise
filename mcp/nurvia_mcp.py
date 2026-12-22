@@ -144,7 +144,7 @@ def account(doc, name, default_kind='main'):
     accs = doc['accounts']
     if name:
         n = norm(name)
-        alias = {'banco': 'main', 'principal': 'main', 'cuenta': 'main', 'efectivo': 'cash', 'cash': 'cash', 'mami': 'external', 'mama': 'external'}
+        alias = {'banco': 'main', 'principal': 'main', 'cuenta': 'main', 'efectivo': 'cash', 'cash': 'cash', 'mami': 'external', 'mama': 'external', 'madre': 'external'}
         a = find(accs, name)
         if a:
             return a
@@ -171,6 +171,57 @@ def balances(doc):
             if t.get('from') in b: b[t['from']] -= amt
             if t.get('to') in b: b[t['to']] += amt
     return {k: r2(v) for k, v in b.items()}
+
+
+def mom_account(doc):
+    ext = [x for x in doc['accounts'] if x.get('kind') == 'external']
+    return next((x for x in ext if x['id'] == 'mami'), ext[0] if ext else None)
+
+
+def mom_owed(doc, b):
+    """Dinero de su madre que Kevin aún guarda: igual que la app, el saldo negativo de su cuenta."""
+    m = mom_account(doc)
+    return r2(max(0, -b.get(m['id'], 0))) if m else 0
+
+
+def mom_reserve(doc, b):
+    """En qué cuentas de Kevin está ese dinero (primero a las que ella transfirió). No se reparte."""
+    out, left = {}, mom_owed(doc, b)
+    if not left: return out
+    mom, net = mom_account(doc)['id'], {}
+    for t in doc['tx']:
+        if t['type'] != 'transfer': continue
+        if t.get('from') == mom: net[t.get('to')] = net.get(t.get('to'), 0) + t['amount']
+        elif t.get('to') == mom: net[t.get('from')] = net.get(t.get('from'), 0) - t['amount']
+    own = [x for x in doc['accounts'] if x.get('kind') in ('main', 'cash')]
+    for x in sorted(own, key=lambda x: (-net.get(x['id'], 0), x.get('kind') == 'cash')):
+        take = r2(min(left, max(0, b.get(x['id'], 0))))
+        if take > 0:
+            out[x['id']] = take
+            left = r2(left - take)
+    return out
+
+
+def mom_text(doc, v):
+    """Cómo está Kevin con su madre según el saldo v de la cuenta de ella."""
+    if v < 0: return f'te queda por entregarle {money(-v)}'
+    if v > 0:
+        m = mom_account(doc)['id']
+        if any(t['type'] == 'income' and t.get('to') == m for t in doc['tx']): return f'tiene {money(v)} tuyos'
+        return f'le diste {money(v)} más de lo que te envió'
+    return 'están a mano'
+
+
+def flow_kind(doc, t):
+    """'mine': retiro para Kevin · 'mom': entregado a su madre · 'fromMom': ella le transfirió."""
+    if t['type'] != 'transfer' or t.get('ruleId'): return None
+    kind = {x['id']: x.get('kind') for x in doc['accounts']}
+    m = (mom_account(doc) or {}).get('id')
+    f, to = kind.get(t.get('from')), kind.get(t.get('to'))
+    if f == 'main' and to == 'cash': return 'mine'
+    if m and t.get('to') == m and f in ('main', 'cash'): return 'mom'
+    if m and t.get('from') == m and to in ('main', 'cash'): return 'fromMom'
+    return None
 
 
 def active_rules(doc):
@@ -227,11 +278,15 @@ def t_resumen(a):
     ym = period(today(), cut)
     lines = ['## Saldos']
     total = 0
+    mom, owed = mom_account(doc), mom_owed(doc, b)
     for acc in doc['accounts']:
         ext = acc.get('kind') == 'external'
         if not ext: total += b[acc['id']]
-        lines.append(f"- {acc['name']}: {money(b[acc['id']])}" + (' (externa, no suma)' if ext else ''))
-    lines.append(f'**Total: {money(r2(total))}**')
+        if mom and acc['id'] == mom['id']:
+            lines.append(f"- {acc['name']}: {mom_text(doc, b[acc['id']])} (externa, no suma)")
+        else:
+            lines.append(f"- {acc['name']}: {money(b[acc['id']])}" + (' (externa, no suma)' if ext else ''))
+    lines.append(f'**Total tuyo: {money(r2(total - owed))}**' + (f' (sin contar {money(owed)} de tu madre que aún guardas)' if owed else ''))
     txs = [t for t in doc['tx'] if period(t['date'], cut) == ym]
     kind = {x['id']: x.get('kind') for x in doc['accounts']}
     inc = r2(sum(t['amount'] for t in txs if t['type'] == 'income' and kind.get(t.get('to')) != 'external'))
@@ -251,8 +306,9 @@ def t_resumen(a):
     if metas:
         lines.append(f'- Pagado desde metas (no resta del saldo del mes): {money(metas)}')
     pend = [t for t in doc['tx'] if t['type'] == 'income' and t.get('pendingDist')]
+    res = mom_reserve(doc, b)
     for acc in doc['accounts']:
-        v = r2(sum(t['amount'] for t in pend if t.get('to') == acc['id']))
+        v = r2(min(sum(t['amount'] for t in pend if t.get('to') == acc['id']), max(0, b.get(acc['id'], 0) - res.get(acc['id'], 0))))  # nunca más de lo que hay y es suyo
         if v:
             where = 'en efectivo (billetes)' if acc.get('kind') == 'cash' else f"en el banco ({acc['name']})"
             lines.append(f'\nSin distribuir {where}: {money(v)}')
@@ -409,6 +465,36 @@ def t_mover(a):
     return mutate(fn, f'mover {amount}')
 
 
+def t_retiro(a):
+    amount = r2(a['monto'])
+    if amount <= 0: raise ValueError('El monto debe ser mayor a 0')
+    fee = r2(max(0, a.get('comision') or 0))
+    for_mom = a.get('para') == 'madre'
+    her_fee = fee if for_mom and a.get('comision_la_paga', 'madre') == 'madre' else 0
+
+    def fn(doc):
+        frm = account(doc, a.get('desde'))
+        dest = mom_account(doc) if for_mom else account(doc, None, 'cash')
+        if not dest: raise ValueError('No existe la cuenta de su madre')
+        date, rid = a.get('fecha') or today(), uid()
+        note = ' · '.join(x for x in (a.get('nota', ''), f'Incluye {money(her_fee)} de comisión' if her_fee else '') if x)
+        doc['tx'].append({'id': rid, 'type': 'transfer', 'amount': r2(amount + her_fee), 'from': frm['id'], 'to': dest['id'], 'date': date, 'note': note})
+        extra = ''
+        if fee and not her_fee:
+            c = next((x for x in doc['categories'] if 'comision' in norm(x['name'])), None)
+            if not c:
+                c = {'id': uid(), 'name': 'Comisiones bancarias', 'group': 'necesario', 'icon': '🏦'}
+                doc['categories'].append(c)
+            # parent: si se borra el retiro, su comisión se borra con él
+            doc['tx'].append({'id': uid(), 'type': 'expense', 'amount': fee, 'categoryId': c['id'], 'from': frm['id'], 'date': date, 'note': 'Comisión del retiro', 'parent': rid})
+            extra = f' Comisión de {money(fee)} anotada como gasto.'
+        b = balances(doc)
+        state = f' Con su madre: {mom_text(doc, b[dest["id"]])}.' if for_mom else ''
+        warn = f' ⚠️ {frm["name"]} queda en {money(b[frm["id"]])}.' if b[frm['id']] < 0 else ''
+        return f"✅ Retiro de {money(amount)} {'para su madre' if for_mom else 'para Kevin'} desde {frm['name']}.{extra}{state}{warn}"
+    return mutate(fn, f'retiro {amount}')
+
+
 MIN_META = 1.0
 
 
@@ -460,10 +546,11 @@ def dist_plan(doc):
     carry = doc.get('carry') or {}
     groups = []
     bal = balances(doc)
+    res = mom_reserve(doc, bal)
     for acc_id in ids:
         pend_sum = r2(sum(t['amount'] for t in by[acc_id]))
-        avail = r2(max(0, bal.get(acc_id, 0)))
-        base = r2(min(pend_sum, avail))  # nunca más de lo que hay de verdad en la cuenta
+        avail = r2(max(0, bal.get(acc_id, 0) - res.get(acc_id, 0)))
+        base = r2(min(pend_sum, avail))  # nunca más de lo que hay de verdad en la cuenta, sin lo de su madre
         rules = active_rules(doc) + personal_rules(doc, period(today(), doc.get('cutDay', 5)))
         pcts = {r['id']: float(r['pct']) for r in rules}
         cs = {r['id']: (r2(carry.get(r['id'], 0)) if acc_id == main else 0) for r in rules}
@@ -506,11 +593,11 @@ def t_plan(a):
     doc, _ = load()
     pend, groups, accs = dist_plan(doc)
     if not pend: return 'No hay ingresos pendientes de distribuir.'
-    out = [f'Por distribuir: {money(r2(sum(t["amount"] for t in pend)))} de {len(pend)} ingreso(s). Mínimo del banco: $1 por movimiento.']
+    out = [f'Por distribuir: {money(r2(sum(g["base"] for g in groups)))} de {len(pend)} ingreso(s). Mínimo del banco: $1 por movimiento.']
     for g in groups:
         out.append(f"\nDesde {g['acc']['name']} ({money(g['base'])}):")
         if g['base'] < g['pend']:
-            out.append(f"(Ingresos pendientes {money(g['pend'])}, pero en la cuenta hay {money(g['avail'])}: se reparte solo lo disponible.)")
+            out.append(f"(Ingresos pendientes {money(g['pend'])}, pero suyos en la cuenta hay {money(g['avail'])}: se reparte solo eso, sin el dinero de su madre.)")
         for x in g['rows']:
             dest = accs[x['r']['accountId']]['name']
             if not x['raw']: continue
@@ -607,7 +694,9 @@ def t_movimientos(a):
     for t in rows:
         if t['type'] == 'income': d = f"Ingreso {srcs.get(t.get('sourceId')) or cls.get(t.get('clientId'), '')} → {accs.get(t['to'])}"
         elif t['type'] == 'expense': d = f"Gasto {cats.get(t.get('categoryId'), '')} ← {accs.get(t['from'])}"
-        elif t['type'] == 'transfer': d = f"Mover {accs.get(t['from'])} → {accs.get(t['to'])}"
+        elif t['type'] == 'transfer':
+            label = {'mine': 'Retiro para mí', 'mom': 'Entregado a mi madre', 'fromMom': 'Me transfirió mi madre'}.get(flow_kind(doc, t), 'Mover')
+            d = f"{label} {accs.get(t['from'])} → {accs.get(t['to'])}"
         else: d = t['type']
         out.append(f"{t['date']} · {d} · {money(t['amount'])}" + (f" · {t['note']}" if t.get('note') else '') + f" [id {t['id']}]")
     return '\n'.join(out) or 'Sin movimientos.'
@@ -844,8 +933,9 @@ TOOLS = {
     'resumen_finanzas': (t_resumen, 'Resumen de NURVIA: saldos de cuentas y metas, mes actual (ingresos, págate primero, gastos), efectivo sin distribuir, gastos fijos, clientes que deben y deudas.', {}, []),
     'listar': (t_listar, 'Lista cuentas, categorías de gasto, fuentes de ingreso, clientes o proyectos existentes (útil antes de registrar).', {'que': {'type': 'string', 'enum': ['todo', 'cuentas', 'categorias', 'fuentes', 'clientes', 'proyectos']}}, []),
     'registrar_gasto': (t_gasto, 'Registra un gasto. Ej: "gasté 5 en comida en efectivo".', {'monto': N_('Monto en dólares'), 'categoria': S_('Categoría (ej: Comida, Claude, Salidas). Si no existe se crea.'), 'grupo': {'type': 'string', 'enum': list(GROUPS), 'description': 'Grupo si la categoría es nueva'}, 'cuenta': S_('Cuenta de donde sale: banco/principal (por defecto), efectivo, o nombre de meta'), 'nota': S_('Nota opcional'), 'fecha': S_('AAAA-MM-DD, por defecto hoy'), 'crear': {'type': 'boolean', 'description': 'Solo si Kevin quiere una categoría nueva'}}, ['monto', 'categoria']),
-    'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la cuenta de mami no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, mami o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'crear': {'type': 'boolean', 'description': 'Solo si es una persona o fuente nueva'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
+    'registrar_ingreso': (t_ingreso, 'Registra un ingreso. Para pagos de clientes usa "cliente" (y opcional "proyecto"). Si entra al banco o en efectivo queda pendiente de distribuir (Kevin lo hace en su banco y luego se confirma); si es a la Cuenta madre no suma.', {'monto': N_('Monto en dólares'), 'fuente': S_('Fuente: Tania, Yomaira, Paola, Papi, Kleber, Negocio, Regalo…'), 'cliente': S_('Nombre del cliente (pago de proyecto)'), 'proyecto': S_('Nombre del proyecto'), 'cuenta': S_('banco/principal, efectivo, madre o nombre de cuenta'), 'distribuir': {'type': 'boolean', 'description': 'Dejarlo pendiente de Págate primero (por defecto sí)'}, 'crear': {'type': 'boolean', 'description': 'Solo si es una persona o fuente nueva'}, 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto']),
     'mover_dinero': (t_mover, 'Mueve dinero entre cuentas o metas.', {'monto': N_('Monto'), 'desde': S_('Cuenta origen'), 'hacia': S_('Cuenta destino'), 'nota': S_('Nota')}, ['monto', 'desde', 'hacia']),
+    'registrar_retiro': (t_retiro, 'Registra un retiro del cajero o banco. para="mi": pasa a efectivo de Kevin. para="madre": es dinero de su madre, no cuenta como gasto. Cuando ella le transfiera usa mover_dinero desde "madre" hacia "banco".', {'monto': N_('Monto retirado, sin la comisión'), 'para': {'type': 'string', 'enum': ['mi', 'madre']}, 'comision': N_('Comisión más IVA del cajero (opcional)'), 'comision_la_paga': {'type': 'string', 'enum': ['madre', 'yo'], 'description': 'Solo en retiros para su madre (por defecto la cubre ella)'}, 'desde': S_('Cuenta de donde sale (por defecto el banco)'), 'nota': S_('Nota'), 'fecha': S_('AAAA-MM-DD')}, ['monto', 'para']),
     'plan_distribucion': (t_plan, 'Muestra cuánto mover a cada meta (Págate primero): reglas fijas y metas personales con la prioridad del mes. Solo cambia algo si pasas prioridad.', {'prioridad': S_('Meta personal prioritaria este mes, o "auto" para que rote sola')}, []),
     'confirmar_distribucion': (t_confirmar, 'Marca como hecha la distribución después de que Kevin la hizo en su banco. Lo menor a $1 se reparte entre las demás metas.', {'omitir': {'type': 'array', 'items': {'type': 'string'}, 'description': 'Nombres de reglas que NO movió'}}, []),
     'marcar_trabajo': (t_trabajo, 'Marca el trabajo de un cliente en un proyecto como hecho o pendiente.', {'cliente': S_('Cliente'), 'proyecto': S_('Proyecto (si tiene varios)'), 'hecho': {'type': 'boolean', 'description': 'true = hecho'}}, ['cliente']),

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, LayoutGroup } from 'motion/react';
 import { Toaster } from 'sonner';
 import { Search, Plus, Cloud, Target, ChartColumn, List, Settings, ArrowDownLeft, ShoppingBag, CircleCheck, RefreshCw, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { S, project, money, balances, totalOwn, pendingCash, r2 } from '@/core/core.js';
+import { S, project, money, balances, totalOwn, pendingCash, pendingAvail, r2 } from '@/core/core.js';
 import { SY, syncState, syncNow, startSync, setSyncNotifier } from '@/core/sync.js';
 import { useUI, useData, go, openSheet, toast, useIsland, useMedia } from '@/lib/app-state.js';
 import { Ico } from '@/lib/icons.jsx';
@@ -100,7 +100,7 @@ function Island() {
   const [open, setOpen] = useState(false);
   const b = balances();
   const total = totalOwn(b);
-  const pend = r2(pendingCash().reduce((a, t) => a + t.amount, 0));
+  const pend = pendingAvail(undefined, b);
   const metas = r2(S.accounts.filter(a => a.kind === 'meta').reduce((a, m) => a + b[m.id], 0));
   const mode = msg ? 'msg' : open ? 'open' : 'compact';
   return (

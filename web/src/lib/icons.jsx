@@ -5,6 +5,7 @@ import {
   TrendingUp, Bot, Gamepad2, Gift, Sparkles, CalendarDays, ArrowUp, Download, Tag, User, MessageCircle, Blocks, BriefcaseBusiness,
   Popcorn, Soup, Bus, Smartphone, Scissors, Hammer, Bug, Pizza, Settings, Pencil, Wallet, Sprout, Medal, Save, Upload, SendHorizontal,
   Car, Plane, GraduationCap, Laptop, PiggyBank, Gem, Hospital, Ellipsis, ArrowLeft, Phone, TriangleAlert, List, Circle,
+  ArrowUpRight, ClipboardCheck,
 } from 'lucide-react';
 
 export const EMO = {
@@ -16,7 +17,7 @@ export const EMO = {
   '📱': Smartphone, '💈': Scissors, '🛠️': Hammer, '🛠': Hammer, '🐜': Bug, '🍕': Pizza, '⚙️': Settings, '⚙': Settings, '✏️': Pencil, '✏': Pencil,
   '💰': Wallet, '🌱': Sprout, '🥇': Medal, '🥈': Medal, '🥉': Medal, '💾': Save, '⬆': Upload, '➤': SendHorizontal, '🚗': Car, '✈️': Plane, '✈': Plane,
   '🎓': GraduationCap, '💻': Laptop, '🐷': PiggyBank, '💍': Gem, '🏥': Hospital, '⋯': Ellipsis, '←': ArrowLeft, '📞': Phone, '⚠️': TriangleAlert, '⚠': TriangleAlert,
-  '☰': List,
+  '☰': List, '↗': ArrowUpRight, '↙': ArrowDownLeft, '🧩': ClipboardCheck,
 };
 
 /** Ícono a partir del emoji guardado en los datos */
